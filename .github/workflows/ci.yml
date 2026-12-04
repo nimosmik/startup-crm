@@ -20,10 +20,8 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Syntax check
         run: |
-          node --check src/server.js
-          node --check src/router.js
-          node --check src/db.js
-          node --check src/ai.js
-          node --check public/app.js
+          for f in src/*.js public/*.js public/design-system/*.js public/design-system/components/*.js public/features/*.js public/features/*/*.js; do
+            node --check "$f"
+          done
       - name: Run tests
         run: npm test

@@ -22,11 +22,17 @@ describe('HTTP REST API Integration', () => {
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
 
-    // Static HTML
+    // Static HTML & Design System assets
     const uiRes = await fetch(`${base}/`);
     assert.equal(uiRes.status, 200);
     const html = await uiRes.text();
     assert.match(html, /startup-crm/);
+    assert.match(html, /design-system\/tokens\.css/);
+
+    const tokensRes = await fetch(`${base}/design-system/tokens.css`);
+    assert.equal(tokensRes.status, 200);
+    const uiKitRes = await fetch(`${base}/design-system/components/index.js`);
+    assert.equal(uiKitRes.status, 200);
 
     // Create deal
     const createRes = await fetch(`${base}/api/deals`, {

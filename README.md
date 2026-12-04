@@ -91,18 +91,30 @@ npm test
 ```text
 startup-crm/
 ├── public/
-│   ├── index.html       # Single-page CRM interface
-│   ├── styles.css       # Light/Dark minimalist design system
-│   └── app.js           # Kanban drag-and-drop, modals, drawer, EN/KO i18n
+│   ├── index.html                  # App shell & accessible modals/drawers
+│   ├── app.js                      # Lightweight shell orchestrator
+│   ├── design-system/              # Toss-inspired Design System (TDS-style)
+│   │   ├── tokens.css              # Color, spacing, typography, elevation tokens (Light/Dark)
+│   │   ├── primitives.css          # Primitive component styles
+│   │   ├── layout.css              # Shell, Kanban & responsive layout
+│   │   ├── dom.js                  # Zero-dependency declarative DOM helper
+│   │   └── components/             # Button, Badge, Card, StatCard, ListRow, Segmented, EmptyState, Toast
+│   └── features/                   # Domain-separated CRM views
+│       ├── kanban/                 # Drag-and-drop KanbanBoard & DealCard
+│       ├── contacts/               # ListRow-based ContactsView
+│       ├── deals/                  # DealDrawer with AI follow-up assistant
+│       ├── parser/                 # SmartParserView
+│       ├── activities/             # ActivityFeedView
+│       └── showcase/               # Interactive UI Kit Showcase view
 ├── src/
-│   ├── db.js            # SQLite schema, seed data, CRUD, KPI & CSV helpers
-│   ├── ai.js            # Offline smart note parser + optional Claude API client
-│   ├── router.js        # Zero-dependency REST API & static file router
-│   └── server.js        # HTTP server entrypoint & graceful shutdown
+│   ├── db.js                       # SQLite schema, seed data, CRUD, KPI & CSV helpers
+│   ├── ai.js                       # Offline smart note parser + optional Claude API client
+│   ├── router.js                   # Zero-dependency REST API & static file router
+│   └── server.js                   # HTTP server entrypoint & graceful shutdown
 ├── test/
-│   ├── db.test.js       # Database & analytics unit tests
-│   ├── ai.test.js       # Note parser & email drafter unit tests
-│   └── api.test.js      # End-to-end HTTP integration tests
+│   ├── db.test.js                  # Database & analytics unit tests
+│   ├── ai.test.js                  # Note parser & email drafter unit tests
+│   └── api.test.js                 # End-to-end HTTP integration tests
 ├── Dockerfile
 ├── docker-compose.yml
 └── .github/workflows/ci.yml
