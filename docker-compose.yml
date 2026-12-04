@@ -1,0 +1,15 @@
+services:
+  startup-crm:
+    build: .
+    ports:
+      - "3456:3456"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3456
+      - CRM_DB_PATH=/app/data/startup-crm.db
+      - CRM_SEED_DEMO=true
+      # Optional: uncomment and set your key to enable Claude AI follow-up drafts
+      # - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

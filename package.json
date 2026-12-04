@@ -1,0 +1,37 @@
+{
+  "name": "startup-crm",
+  "version": "0.1.0",
+  "description": "Lightweight, zero-dependency, self-hosted open-source CRM built for early-stage startups (Sales + Investor IR pipelines).",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "seed": "node -e \"import('./src/db.js').then(m => { const db = m.createDatabase(); m.seedDemoData(db, { force: true }); console.log('Seeded demo data.'); db.close(); })\""
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "keywords": [
+    "crm",
+    "startup",
+    "open-source",
+    "self-hosted",
+    "sqlite",
+    "kanban",
+    "fundraising",
+    "investor-relations",
+    "claude",
+    "zero-dependency"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nimosmik/startup-crm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nimosmik/startup-crm/issues"
+  },
+  "homepage": "https://github.com/nimosmik/startup-crm#readme"
+}
