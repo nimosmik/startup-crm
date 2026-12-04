@@ -1,82 +1,86 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createActivity,
-  createContact,
+  addCustomerNote,
+  createCustomer,
   createDatabase,
-  createDeal,
-  dealsToCsv,
-  deleteContact,
-  deleteDeal,
+  createReservation,
+  customersToCsv,
+  deleteCustomer,
+  deleteReservation,
+  getCustomer,
   getDashboardMetrics,
-  getDeal,
-  listContacts,
-  listDeals,
+  listCustomers,
+  listReservations,
+  reservationsToCsv,
   seedDemoData,
-  toggleActivity,
-  updateDeal,
+  updateReservation,
 } from '../src/db.js';
 
-describe('Database Layer (SQLite)', () => {
-  it('seeds demo data once and computes dashboard KPIs', () => {
+describe('Database Layer (Korean Customers & Reservations)', () => {
+  it('seeds Korean demo data once and computes dashboard metrics', () => {
     const db = createDatabase(':memory:');
     assert.equal(seedDemoData(db), true);
     assert.equal(seedDemoData(db), false);
 
     const metrics = getDashboardMetrics(db);
-    assert.equal(metrics.contactsCount, 5);
-    assert.equal(metrics.sales.openDeals, 3);
-    assert.equal(metrics.fundraising.openDeals, 2);
-    assert.equal(metrics.sales.totalPipeline, 60000);
-    assert.equal(metrics.fundraising.totalPipeline, 1000000);
+    assert.equal(metrics.totalCustomers, 5);
+    assert.equal(metrics.todayCount, 3);
+    assert.equal(metrics.pendingCount, 1);
+    assert.ok(metrics.expectedRevenue > 0);
     db.close();
   });
 
-  it('supports full Contact and Deal CRUD with stage probability updates', () => {
+  it('auto-creates customer on walk-in reservation, logs notes, and exports BOM CSV', () => {
     const db = createDatabase(':memory:');
-    const contact = createContact(db, {
-      name: 'Jisoo Han',
-      email: 'jisoo@example.com',
-      company: 'K-Studio',
-      category: 'customer',
-      tags: 'early-adopter',
+
+    // Booking for a brand-new walk-in customer automatically creates a customer row
+    const res = createReservation(db, {
+      customer_name: '강다은',
+      customer_phone: '010-9999-1234',
+      service_name: '1:1 컨설팅',
+      reservation_date: '2026-12-20',
+      reservation_time: '14:00',
+      price: 80000,
+      status: 'pending',
     });
-    assert.ok(contact.id > 0);
-    assert.equal(listContacts(db, { q: 'Jisoo' }).length, 1);
+    assert.ok(res.id > 0);
+    assert.ok(res.customer_id > 0);
 
-    const deal = createDeal(db, {
-      title: 'K-Studio Annual License',
-      pipeline: 'sales',
-      stage: 'qualified',
-      value: 12000,
-      contact_id: contact.id,
-      company: 'K-Studio',
+    const updated = updateReservation(db, res.id, { status: 'confirmed' });
+    assert.equal(updated.status, 'confirmed');
+
+    const note = addCustomerNote(db, res.customer_id, {
+      type: 'consult',
+      content: '사전 자료 이메일 발송 완료',
     });
-    assert.equal(deal.probability, 35);
-    assert.equal(deal.contact_name, 'Jisoo Han');
+    assert.ok(note.id > 0);
 
-    const moved = updateDeal(db, deal.id, { stage: 'won' });
-    assert.equal(moved.stage, 'won');
-    assert.equal(moved.probability, 100);
+    const customer = getCustomer(db, res.customer_id);
+    assert.equal(customer.reservations.length, 1);
+    assert.equal(customer.notes.length, 1);
 
-    const act = createActivity(db, {
-      deal_id: deal.id,
-      contact_id: contact.id,
-      type: 'call',
-      summary: 'Signed annual contract',
-    });
-    assert.equal(act.completed, 0);
-    const toggled = toggleActivity(db, act.id);
-    assert.equal(toggled.completed, 1);
+    // UTF-8 BOM CSV checks
+    const resCsv = reservationsToCsv(listReservations(db));
+    assert.equal(resCsv.startsWith('\uFEFF'), true);
+    assert.match(resCsv, /강다은/);
 
-    const fullDeal = getDeal(db, deal.id);
-    assert.equal(fullDeal.activities.length, 1);
+    const custCsv = customersToCsv(listCustomers(db));
+    assert.equal(custCsv.startsWith('\uFEFF'), true);
+    assert.match(custCsv, /강다은/);
 
-    const csv = dealsToCsv(listDeals(db));
-    assert.match(csv, /K-Studio Annual License/);
+    assert.equal(deleteReservation(db, res.id), true);
+    assert.equal(deleteCustomer(db, res.customer_id), true);
+    db.close();
+  });
 
-    assert.equal(deleteDeal(db, deal.id), true);
-    assert.equal(deleteContact(db, contact.id), true);
+  it('creates explicit customer and queries by grade', () => {
+    const db = createDatabase(':memory:');
+    createCustomer(db, { name: '윤서연', phone: '010-1111-2222', grade: 'vip' });
+    createCustomer(db, { name: '한도윤', phone: '010-3333-4444', grade: 'new' });
+
+    assert.equal(listCustomers(db, { grade: 'vip' }).length, 1);
+    assert.equal(listCustomers(db, { q: '윤서연' }).length, 1);
     db.close();
   });
 });

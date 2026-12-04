@@ -14,26 +14,47 @@ export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }
 
-export function formatMoney(amount, currency = 'USD') {
+export function formatKrw(amount) {
   const num = Number(amount || 0);
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-    maximumFractionDigits: 0,
-  }).format(num);
+  return `${num.toLocaleString('ko-KR')}원`;
 }
 
 export function initials(name) {
-  const parts = String(name || '?').trim().split(/\s+/);
+  const clean = String(name || '?').trim();
+  if (!clean) return '?';
+  // Korean names look cleanest with the first character or last 2 characters
+  if (/[가-힣]/.test(clean)) {
+    return clean.length >= 3 ? clean.slice(-2) : clean;
+  }
+  const parts = clean.split(/\s+/);
   if (parts.length >= 2) {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
-  return String(name || '?').slice(0, 2).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
+
+export function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatDateKr(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const dt = new Date(y, m - 1, d);
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  const today = getTodayStr();
+  const suffix = dateStr === today ? ' · 오늘' : '';
+  return `${m}월 ${d}일 (${days[dt.getDay()]})${suffix}`;
 }
 
 /**
  * Create a DOM element declaratively:
- * el('button', { className: 'ui-btn', onClick: fn }, ['Save'])
+ * el('button', { className: 'ui-btn', onClick: fn }, ['저장'])
  */
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);

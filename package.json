@@ -1,7 +1,7 @@
 {
   "name": "startup-crm",
-  "version": "0.1.0",
-  "description": "Lightweight, zero-dependency, self-hosted open-source CRM built for early-stage startups (Sales + Investor IR pipelines).",
+  "version": "0.2.0",
+  "description": "Lightweight, zero-dependency, Korean-first self-hosted Customer & Reservation CRM powered by Seed UI and SQLite.",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

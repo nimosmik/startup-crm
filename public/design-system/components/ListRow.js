@@ -16,11 +16,15 @@ export function ListRow({
   onClick,
   className = '',
 } = {}) {
+  const isTime = /^\d{2}:\d{2}$/.test(avatarText);
   const avatarNode = avatarText
     ? el(
         'div',
-        { className: cn('ui-avatar', avatarTone !== 'brand' && `ui-avatar--${avatarTone}`) },
-        avatarText.length <= 2 ? avatarText : initials(avatarText)
+        {
+          className: cn('ui-avatar', avatarTone !== 'brand' && `ui-avatar--${avatarTone}`),
+          style: isTime ? { width: '54px', fontSize: '12.5px', fontVariantNumeric: 'tabular-nums' } : undefined,
+        },
+        isTime || avatarText.length <= 2 ? avatarText : initials(avatarText)
       )
     : null;
 

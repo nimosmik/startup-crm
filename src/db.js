@@ -2,40 +2,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const PIPELINES = {
-  sales: {
-    id: 'sales',
-    label: 'Sales Pipeline',
-    stages: [
-      { id: 'lead', label: 'Lead', probability: 15 },
-      { id: 'qualified', label: 'Qualified', probability: 35 },
-      { id: 'proposal', label: 'Proposal', probability: 60 },
-      { id: 'negotiation', label: 'Negotiation', probability: 80 },
-      { id: 'won', label: 'Closed Won', probability: 100 },
-      { id: 'lost', label: 'Closed Lost', probability: 0 },
-    ],
-  },
-  fundraising: {
-    id: 'fundraising',
-    label: 'Investor IR',
-    stages: [
-      { id: 'target', label: 'Target VC', probability: 10 },
-      { id: 'intro', label: 'Warm Intro', probability: 25 },
-      { id: 'pitch', label: 'Partner Pitch', probability: 50 },
-      { id: 'diligence', label: 'Due Diligence', probability: 75 },
-      { id: 'termsheet', label: 'Term Sheet', probability: 90 },
-      { id: 'closed', label: 'Wired / Closed', probability: 100 },
-      { id: 'passed', label: 'Passed', probability: 0 },
-    ],
-  },
-};
+export const RESERVATION_STATUSES = [
+  { id: 'pending', label: '예약 대기', tone: 'yellow' },
+  { id: 'confirmed', label: '예약 확정', tone: 'brand' },
+  { id: 'completed', label: '방문 완료', tone: 'green' },
+  { id: 'cancelled', label: '예약 취소', tone: 'grey' },
+  { id: 'noshow', label: '노쇼', tone: 'red' },
+];
 
-export function getDefaultProbability(pipeline, stage) {
-  const p = PIPELINES[pipeline];
-  if (!p) return 20;
-  const found = p.stages.find((s) => s.id === stage);
-  return found ? found.probability : 20;
-}
+export const CUSTOMER_GRADES = [
+  { id: 'new', label: '신규', tone: 'blue' },
+  { id: 'regular', label: '단골', tone: 'green' },
+  { id: 'vip', label: 'VIP', tone: 'brand' },
+  { id: 'inactive', label: '휴면', tone: 'grey' },
+];
+
+const VALID_STATUS_IDS = new Set(RESERVATION_STATUSES.map((s) => s.id));
+const VALID_GRADE_IDS = new Set(CUSTOMER_GRADES.map((g) => g.id));
 
 export function createDatabase(dbPath = process.env.CRM_DB_PATH || './data/startup-crm.db') {
   if (dbPath !== ':memory:') {
@@ -48,611 +31,574 @@ export function createDatabase(dbPath = process.env.CRM_DB_PATH || './data/start
   db.exec('PRAGMA journal_mode = WAL;');
 
   db.exec(`
-    CREATE TABLE IF NOT EXISTS contacts (
+    CREATE TABLE IF NOT EXISTS customers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
+      phone TEXT DEFAULT '',
       email TEXT DEFAULT '',
-      company TEXT DEFAULT '',
-      role TEXT DEFAULT '',
-      category TEXT NOT NULL DEFAULT 'customer',
+      grade TEXT NOT NULL DEFAULT 'new',
       tags TEXT DEFAULT '',
-      linkedin TEXT DEFAULT '',
-      notes TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      memo TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
-    CREATE TABLE IF NOT EXISTS deals (
+    CREATE TABLE IF NOT EXISTS reservations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      pipeline TEXT NOT NULL DEFAULT 'sales',
-      stage TEXT NOT NULL DEFAULT 'lead',
-      value REAL NOT NULL DEFAULT 0,
-      currency TEXT NOT NULL DEFAULT 'USD',
-      probability INTEGER NOT NULL DEFAULT 20,
-      contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
-      company TEXT DEFAULT '',
-      next_action TEXT DEFAULT '',
-      next_action_date TEXT DEFAULT '',
-      owner TEXT DEFAULT 'Founder',
-      notes TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT DEFAULT '',
+      service_name TEXT NOT NULL,
+      reservation_date TEXT NOT NULL,
+      reservation_time TEXT NOT NULL,
+      duration_min INTEGER NOT NULL DEFAULT 60,
+      price INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'confirmed',
+      staff TEXT DEFAULT '',
+      memo TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
-    CREATE TABLE IF NOT EXISTS activities (
+    CREATE TABLE IF NOT EXISTS customer_notes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      deal_id INTEGER REFERENCES deals(id) ON DELETE CASCADE,
-      contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
-      type TEXT NOT NULL DEFAULT 'note',
-      summary TEXT NOT NULL,
-      details TEXT DEFAULT '',
-      due_date TEXT DEFAULT '',
-      completed INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      type TEXT NOT NULL DEFAULT 'memo',
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
-    CREATE INDEX IF NOT EXISTS idx_deals_pipeline_stage ON deals(pipeline, stage);
-    CREATE INDEX IF NOT EXISTS idx_activities_deal ON activities(deal_id);
-    CREATE INDEX IF NOT EXISTS idx_contacts_category ON contacts(category);
+    CREATE INDEX IF NOT EXISTS idx_reservations_date ON reservations(reservation_date, reservation_time);
+    CREATE INDEX IF NOT EXISTS idx_reservations_status ON reservations(status);
+    CREATE INDEX IF NOT EXISTS idx_reservations_customer ON reservations(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_customers_grade ON customers(grade);
   `);
 
   return db;
 }
 
+function getLocalDateOffset(days = 0) {
+  const now = new Date();
+  now.setDate(now.getDate() + days);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function seedDemoData(db, { force = false } = {}) {
-  const existing = db.prepare('SELECT COUNT(*) as count FROM deals').get();
+  const existing = db.prepare('SELECT COUNT(*) as count FROM customers').get();
   if (existing.count > 0 && !force) return false;
 
   if (force) {
-    db.exec('DELETE FROM activities; DELETE FROM deals; DELETE FROM contacts;');
+    db.exec('DELETE FROM customer_notes; DELETE FROM reservations; DELETE FROM customers;');
   }
 
-  const insertContact = db.prepare(`
-    INSERT INTO contacts (name, email, company, role, category, tags, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+  const insertCustomer = db.prepare(`
+    INSERT INTO customers (name, phone, email, grade, tags, memo)
+    VALUES (?, ?, ?, ?, ?, ?)
   `);
 
-  const c1 = insertContact.run(
-    'Sarah Chen',
-    'sarah@acmelabs.io',
-    'Acme Labs',
-    'VP of Engineering',
-    'customer',
-    'design-partner,b2b',
-    'Met at SaaS Founders meetup. Wants team seats for 25 engineers.'
+  const c1 = insertCustomer.run(
+    '김지민',
+    '010-2341-8890',
+    'jimin.kim@example.kr',
+    'vip',
+    '정기이용,오전선호',
+    '항상 오전 10~11시 시간대를 선호하심. 주차 안내 필요.'
   ).lastInsertRowid;
 
-  const c2 = insertContact.run(
-    'Minjun Park',
-    'minjun@k-commerce.kr',
-    'K-Commerce',
-    'Head of Growth',
-    'customer',
-    'enterprise,inbound',
-    'Requested security questionnaire and annual billing quote.'
+  const c2 = insertCustomer.run(
+    '박서준',
+    '010-5512-3041',
+    'seojun.park@example.kr',
+    'regular',
+    '소개방문,패키지',
+    '지인 소개로 첫 방문 후 정기권 이용 중.'
   ).lastInsertRowid;
 
-  const c3 = insertContact.run(
-    'Elena Rostova',
-    'elena@northstar.vc',
-    'Northstar Ventures',
-    'Seed Partner',
-    'investor',
-    'seed,ai-saas',
-    'Warm intro via YC alum. Loves developer-led open-source GTM.'
+  const c3 = insertCustomer.run(
+    '이하늘',
+    '010-8910-4421',
+    'haneul.lee@example.kr',
+    'new',
+    '네이버예약,첫방문',
+    '첫 방문 상담 예약. 시작 10분 전 안내 문자 요청.'
   ).lastInsertRowid;
 
-  const c4 = insertContact.run(
-    'David Kim',
-    'dkim@horizoncapital.co',
-    'Horizon Capital',
-    'Principal',
-    'investor',
-    'pre-seed,b2b',
-    'Asked for cohort retention deck and customer references.'
+  const c4 = insertCustomer.run(
+    '최유진',
+    '010-7743-1920',
+    'yujin.choi@example.kr',
+    'vip',
+    '기업제휴,주말선호',
+    '세금계산서 발행 요청 고객.'
   ).lastInsertRowid;
 
-  const c5 = insertContact.run(
-    'Hannah Lee',
-    'hannah@pixelcraft.dev',
-    'PixelCraft',
-    'CTO',
-    'customer',
-    'plg,trial',
-    'Active trial user; team already imported 300 records.'
+  const c5 = insertCustomer.run(
+    '정민수',
+    '010-3321-6078',
+    '',
+    'inactive',
+    '재방문유도',
+    '지난달 이후 방문 없음. 다음 달 프로모션 안내 예정.'
   ).lastInsertRowid;
 
-  const today = new Date();
-  const offsetDate = (days) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
-  };
-
-  const insertDeal = db.prepare(`
-    INSERT INTO deals (title, pipeline, stage, value, currency, probability, contact_id, company, next_action, next_action_date, owner, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const insertReservation = db.prepare(`
+    INSERT INTO reservations (
+      customer_id, customer_name, customer_phone, service_name,
+      reservation_date, reservation_time, duration_min, price, status, staff, memo
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const d1 = insertDeal.run(
-    'Acme Labs — Team Annual Plan',
-    'sales',
-    'proposal',
-    18000,
-    'USD',
+  insertReservation.run(
+    c1,
+    '김지민',
+    '010-2341-8890',
+    '1:1 맞춤 컨설팅 (60분)',
+    getLocalDateOffset(0),
+    '10:30',
     60,
-    c1,
-    'Acme Labs',
-    'Send revised annual seat pricing & onboarding timeline',
-    offsetDate(1),
-    'Founder',
-    '25 seats, pilot succeeded with 92% weekly active usage.'
-  ).lastInsertRowid;
-
-  const d2 = insertDeal.run(
-    'K-Commerce — Growth Suite Pilot',
-    'sales',
-    'negotiation',
-    36000,
-    'USD',
-    80,
-    c2,
-    'K-Commerce',
-    'Finalize DPA & redlines with legal',
-    offsetDate(-1),
-    'Founder',
-    'Verbal approval from Head of Growth; waiting on procurement.'
-  ).lastInsertRowid;
-
-  const d3 = insertDeal.run(
-    'PixelCraft — Startup Tier',
-    'sales',
-    'qualified',
-    6000,
-    'USD',
-    35,
-    c5,
-    'PixelCraft',
-    'Schedule 20-min live onboarding call',
-    offsetDate(3),
-    'Founder',
-    'Evaluating against Notion database.'
-  ).lastInsertRowid;
-
-  const d4 = insertDeal.run(
-    'Northstar Ventures — Seed Lead',
-    'fundraising',
-    'diligence',
-    750000,
-    'USD',
-    75,
-    c3,
-    'Northstar Ventures',
-    'Share data room access & 2 design partner intros',
-    offsetDate(0),
-    'Founder',
-    'Strong partner conviction after product demo.'
-  ).lastInsertRowid;
-
-  insertDeal.run(
-    'Horizon Capital — Co-investor Check',
-    'fundraising',
-    'pitch',
-    250000,
-    'USD',
-    50,
-    c4,
-    'Horizon Capital',
-    'Send updated ARR & retention metrics memo',
-    offsetDate(2),
-    'Founder',
-    'Partner meeting scheduled next week.'
+    120000,
+    'confirmed',
+    '대표',
+    '사전 질문지 제출 완료'
   );
 
-  const insertActivity = db.prepare(`
-    INSERT INTO activities (deal_id, contact_id, type, summary, details, due_date, completed)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+  insertReservation.run(
+    c3,
+    '이하늘',
+    '010-8910-4421',
+    '초기 진단 & 체험 세션',
+    getLocalDateOffset(0),
+    '14:00',
+    45,
+    55000,
+    'pending',
+    '매니저 A',
+    '입금 확인 후 확정 전환 필요'
+  );
+
+  insertReservation.run(
+    c2,
+    '박서준',
+    '010-5512-3041',
+    '정기 케어 프로그램',
+    getLocalDateOffset(0),
+    '16:30',
+    60,
+    90000,
+    'confirmed',
+    '대표',
+    '3회차 방문'
+  );
+
+  insertReservation.run(
+    c4,
+    '최유진',
+    '010-7743-1920',
+    '프리미엄 패키지 세션',
+    getLocalDateOffset(1),
+    '11:00',
+    90,
+    180000,
+    'confirmed',
+    '대표',
+    '자료 사전 발송 완료'
+  );
+
+  insertReservation.run(
+    c1,
+    '김지민',
+    '010-2341-8890',
+    '1:1 맞춤 컨설팅 (60분)',
+    getLocalDateOffset(-3),
+    '10:00',
+    60,
+    120000,
+    'completed',
+    '대표',
+    '만족도 높음, 다음 주 재예약 완료'
+  );
+
+  insertReservation.run(
+    c5,
+    '정민수',
+    '010-3321-6078',
+    '기본 상담 세션',
+    getLocalDateOffset(-7),
+    '15:00',
+    60,
+    60000,
+    'cancelled',
+    '매니저 A',
+    '개인 일정으로 사전 취소'
+  );
+
+  const insertNote = db.prepare(`
+    INSERT INTO customer_notes (customer_id, type, content)
+    VALUES (?, ?, ?)
   `);
 
-  insertActivity.run(
-    d1,
-    c1,
-    'meeting',
-    'Product demo with Sarah & 3 engineering managers',
-    'Loved zero-setup self-hosting. Requested SSO roadmap and annual discount.',
-    offsetDate(-2),
-    1
-  );
-  insertActivity.run(
-    d2,
-    c2,
-    'email',
-    'Sent SOC2 roadmap and security questionnaire',
-    'Procurement reviewing standard terms; follow up tomorrow.',
-    offsetDate(-1),
-    0
-  );
-  insertActivity.run(
-    d4,
-    c3,
-    'call',
-    'Partner pitch debrief with Elena',
-    'Positive feedback on open-source traction. Moving to customer reference calls.',
-    offsetDate(0),
-    0
-  );
+  insertNote.run(c1, 'visit', '3회 연속 재방문. 다음 달 정기 패키지 전환 의향 있음.');
+  insertNote.run(c3, 'consult', '카카오톡으로 주차 가능 여부 및 준비물 문의하셔서 안내 완료.');
+  insertNote.run(c4, 'memo', '법인카드 결제 + 이메일 영수증 발송 선호.');
 
   return true;
 }
 
-export function listContacts(db, { q = '', category = '' } = {}) {
+/* -------------------- Customers -------------------- */
+
+export function listCustomers(db, { q = '', grade = '' } = {}) {
   const clauses = [];
   const params = [];
   if (q) {
-    clauses.push('(name LIKE ? OR email LIKE ? OR company LIKE ? OR tags LIKE ?)');
+    clauses.push('(c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.tags LIKE ? OR c.memo LIKE ?)');
     const like = `%${q}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like);
   }
-  if (category) {
-    clauses.push('category = ?');
-    params.push(category);
+  if (grade && VALID_GRADE_IDS.has(grade)) {
+    clauses.push('c.grade = ?');
+    params.push(grade);
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   return db
-    .prepare(`SELECT * FROM contacts ${where} ORDER BY updated_at DESC, id DESC`)
+    .prepare(`
+      SELECT
+        c.*,
+        COUNT(r.id) AS reservation_count,
+        SUM(CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
+        COALESCE(SUM(CASE WHEN r.status IN ('confirmed', 'completed') THEN r.price ELSE 0 END), 0) AS total_spent,
+        MAX(r.reservation_date) AS last_reservation_date
+      FROM customers c
+      LEFT JOIN reservations r ON r.customer_id = c.id
+      ${where}
+      GROUP BY c.id
+      ORDER BY c.updated_at DESC, c.id DESC
+    `)
     .all(...params);
 }
 
-export function createContact(db, payload) {
-  const name = String(payload.name || '').trim();
-  if (!name) throw new Error('Contact name is required');
-  const stmt = db.prepare(`
-    INSERT INTO contacts (name, email, company, role, category, tags, linkedin, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const info = stmt.run(
-    name,
-    String(payload.email || '').trim(),
-    String(payload.company || '').trim(),
-    String(payload.role || '').trim(),
-    String(payload.category || 'customer').trim(),
-    String(payload.tags || '').trim(),
-    String(payload.linkedin || '').trim(),
-    String(payload.notes || '').trim()
-  );
-  return db.prepare('SELECT * FROM contacts WHERE id = ?').get(info.lastInsertRowid);
+export function getCustomer(db, id) {
+  const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+  if (!customer) return null;
+  const reservations = db
+    .prepare(`
+      SELECT * FROM reservations
+      WHERE customer_id = ?
+      ORDER BY reservation_date DESC, reservation_time DESC
+    `)
+    .all(id);
+  const notes = db
+    .prepare(`
+      SELECT * FROM customer_notes
+      WHERE customer_id = ?
+      ORDER BY created_at DESC, id DESC
+    `)
+    .all(id);
+  return { ...customer, reservations, notes };
 }
 
-export function updateContact(db, id, payload) {
-  const existing = db.prepare('SELECT * FROM contacts WHERE id = ?').get(id);
+export function createCustomer(db, payload) {
+  const name = String(payload.name || '').trim();
+  if (!name) throw new Error('고객 이름은 필수입니다.');
+  const grade = VALID_GRADE_IDS.has(payload.grade) ? payload.grade : 'new';
+
+  const info = db
+    .prepare(`
+      INSERT INTO customers (name, phone, email, grade, tags, memo)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      name,
+      String(payload.phone || '').trim(),
+      String(payload.email || '').trim(),
+      grade,
+      String(payload.tags || '').trim(),
+      String(payload.memo || '').trim()
+    );
+  return getCustomer(db, info.lastInsertRowid);
+}
+
+export function updateCustomer(db, id, payload) {
+  const existing = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
   if (!existing) return null;
+
   const next = {
     name: payload.name !== undefined ? String(payload.name).trim() : existing.name,
+    phone: payload.phone !== undefined ? String(payload.phone).trim() : existing.phone,
     email: payload.email !== undefined ? String(payload.email).trim() : existing.email,
-    company: payload.company !== undefined ? String(payload.company).trim() : existing.company,
-    role: payload.role !== undefined ? String(payload.role).trim() : existing.role,
-    category: payload.category !== undefined ? String(payload.category).trim() : existing.category,
+    grade: payload.grade && VALID_GRADE_IDS.has(payload.grade) ? payload.grade : existing.grade,
     tags: payload.tags !== undefined ? String(payload.tags).trim() : existing.tags,
-    linkedin: payload.linkedin !== undefined ? String(payload.linkedin).trim() : existing.linkedin,
-    notes: payload.notes !== undefined ? String(payload.notes).trim() : existing.notes,
+    memo: payload.memo !== undefined ? String(payload.memo).trim() : existing.memo,
   };
-  if (!next.name) throw new Error('Contact name is required');
+  if (!next.name) throw new Error('고객 이름은 필수입니다.');
+
   db.prepare(`
-    UPDATE contacts
-    SET name = ?, email = ?, company = ?, role = ?, category = ?, tags = ?, linkedin = ?, notes = ?, updated_at = datetime('now')
+    UPDATE customers
+    SET name = ?, phone = ?, email = ?, grade = ?, tags = ?, memo = ?, updated_at = datetime('now', 'localtime')
     WHERE id = ?
-  `).run(
-    next.name,
-    next.email,
-    next.company,
-    next.role,
-    next.category,
-    next.tags,
-    next.linkedin,
-    next.notes,
-    id
-  );
-  return db.prepare('SELECT * FROM contacts WHERE id = ?').get(id);
+  `).run(next.name, next.phone, next.email, next.grade, next.tags, next.memo, id);
+
+  return getCustomer(db, id);
 }
 
-export function deleteContact(db, id) {
-  const info = db.prepare('DELETE FROM contacts WHERE id = ?').run(id);
+export function deleteCustomer(db, id) {
+  const info = db.prepare('DELETE FROM customers WHERE id = ?').run(id);
   return info.changes > 0;
 }
 
-export function listDeals(db, { pipeline = '', stage = '', q = '' } = {}) {
+export function addCustomerNote(db, customerId, payload) {
+  const customer = db.prepare('SELECT id FROM customers WHERE id = ?').get(customerId);
+  if (!customer) return null;
+  const content = String(payload.content || '').trim();
+  if (!content) throw new Error('메모 내용을 입력해 주세요.');
+  const type = String(payload.type || 'memo').trim();
+  const info = db
+    .prepare('INSERT INTO customer_notes (customer_id, type, content) VALUES (?, ?, ?)')
+    .run(customerId, type, content);
+  return db.prepare('SELECT * FROM customer_notes WHERE id = ?').get(info.lastInsertRowid);
+}
+
+export function deleteCustomerNote(db, noteId) {
+  const info = db.prepare('DELETE FROM customer_notes WHERE id = ?').run(noteId);
+  return info.changes > 0;
+}
+
+/* -------------------- Reservations -------------------- */
+
+export function listReservations(db, { q = '', status = '', range = '', date = '' } = {}) {
   const clauses = [];
   const params = [];
-  if (pipeline) {
-    clauses.push('d.pipeline = ?');
-    params.push(pipeline);
-  }
-  if (stage) {
-    clauses.push('d.stage = ?');
-    params.push(stage);
-  }
+  const today = getLocalDateOffset(0);
+
   if (q) {
-    clauses.push('(d.title LIKE ? OR d.company LIKE ? OR d.next_action LIKE ? OR c.name LIKE ?)');
+    clauses.push('(r.customer_name LIKE ? OR r.customer_phone LIKE ? OR r.service_name LIKE ? OR r.staff LIKE ? OR r.memo LIKE ?)');
     const like = `%${q}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like);
   }
+  if (status && VALID_STATUS_IDS.has(status)) {
+    clauses.push('r.status = ?');
+    params.push(status);
+  }
+  if (date) {
+    clauses.push('r.reservation_date = ?');
+    params.push(date);
+  } else if (range === 'today') {
+    clauses.push('r.reservation_date = ?');
+    params.push(today);
+  } else if (range === 'upcoming') {
+    clauses.push('r.reservation_date >= ?');
+    params.push(today);
+  } else if (range === 'week') {
+    clauses.push('r.reservation_date >= ? AND r.reservation_date <= ?');
+    params.push(today, getLocalDateOffset(6));
+  } else if (range === 'past') {
+    clauses.push('r.reservation_date < ?');
+    params.push(today);
+  }
+
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   return db
     .prepare(`
-      SELECT d.*, c.name AS contact_name, c.email AS contact_email
-      FROM deals d
-      LEFT JOIN contacts c ON d.contact_id = c.id
+      SELECT r.*, c.grade AS customer_grade
+      FROM reservations r
+      LEFT JOIN customers c ON r.customer_id = c.id
       ${where}
-      ORDER BY d.updated_at DESC, d.id DESC
+      ORDER BY r.reservation_date ASC, r.reservation_time ASC, r.id DESC
     `)
     .all(...params);
 }
 
-export function getDeal(db, id) {
-  const deal = db
-    .prepare(`
-      SELECT d.*, c.name AS contact_name, c.email AS contact_email
-      FROM deals d
-      LEFT JOIN contacts c ON d.contact_id = c.id
-      WHERE d.id = ?
-    `)
-    .get(id);
-  if (!deal) return null;
-  const activities = db
-    .prepare('SELECT * FROM activities WHERE deal_id = ? ORDER BY created_at DESC, id DESC')
-    .all(id);
-  return { ...deal, activities };
+export function getReservation(db, id) {
+  return (
+    db
+      .prepare(`
+        SELECT r.*, c.grade AS customer_grade
+        FROM reservations r
+        LEFT JOIN customers c ON r.customer_id = c.id
+        WHERE r.id = ?
+      `)
+      .get(id) || null
+  );
 }
 
-export function createDeal(db, payload) {
-  const title = String(payload.title || '').trim();
-  if (!title) throw new Error('Deal title is required');
-  const pipeline = PIPELINES[payload.pipeline] ? payload.pipeline : 'sales';
-  const defaultStage = PIPELINES[pipeline].stages[0].id;
-  const stage = payload.stage && PIPELINES[pipeline].stages.some((s) => s.id === payload.stage)
-    ? payload.stage
-    : defaultStage;
-  const value = Number(payload.value || 0);
-  if (!Number.isFinite(value) || value < 0) throw new Error('Deal value must be a non-negative number');
-  const probability =
-    payload.probability !== undefined && payload.probability !== ''
-      ? Math.max(0, Math.min(100, Number(payload.probability)))
-      : getDefaultProbability(pipeline, stage);
-  const contactId = payload.contact_id ? Number(payload.contact_id) : null;
+export function createReservation(db, payload) {
+  let customerId = payload.customer_id ? Number(payload.customer_id) : null;
+  let customerName = String(payload.customer_name || '').trim();
+  let customerPhone = String(payload.customer_phone || '').trim();
+
+  if (customerId) {
+    const existingCustomer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
+    if (existingCustomer) {
+      if (!customerName) customerName = existingCustomer.name;
+      if (!customerPhone) customerPhone = existingCustomer.phone;
+    } else {
+      customerId = null;
+    }
+  } else if (customerName && payload.auto_create_customer !== false) {
+    // Auto-create customer record when booking for a brand-new walk-in customer
+    const matchByPhone = customerPhone
+      ? db.prepare("SELECT id FROM customers WHERE phone = ? AND phone != ''").get(customerPhone)
+      : null;
+    if (matchByPhone) {
+      customerId = matchByPhone.id;
+    } else {
+      const created = db
+        .prepare('INSERT INTO customers (name, phone, grade) VALUES (?, ?, ?)')
+        .run(customerName, customerPhone, 'new');
+      customerId = Number(created.lastInsertRowid);
+    }
+  }
+
+  if (!customerName) throw new Error('예약 고객 이름은 필수입니다.');
+  const serviceName = String(payload.service_name || '').trim();
+  if (!serviceName) throw new Error('서비스/예약 항목은 필수입니다.');
+  const reservationDate = String(payload.reservation_date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(reservationDate)) {
+    throw new Error('예약 날짜는 YYYY-MM-DD 형식이어야 합니다.');
+  }
+  const reservationTime = String(payload.reservation_time || '').trim();
+  if (!/^\d{2}:\d{2}$/.test(reservationTime)) {
+    throw new Error('예약 시간은 HH:MM 형식이어야 합니다.');
+  }
+
+  const durationMin = Math.max(10, Number(payload.duration_min || 60));
+  const price = Math.max(0, Math.round(Number(payload.price || 0)));
+  const status = VALID_STATUS_IDS.has(payload.status) ? payload.status : 'confirmed';
 
   const info = db
     .prepare(`
-      INSERT INTO deals (title, pipeline, stage, value, currency, probability, contact_id, company, next_action, next_action_date, owner, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO reservations (
+        customer_id, customer_name, customer_phone, service_name,
+        reservation_date, reservation_time, duration_min, price, status, staff, memo
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
-      title,
-      pipeline,
-      stage,
-      value,
-      String(payload.currency || 'USD').trim().toUpperCase(),
-      probability,
-      contactId,
-      String(payload.company || '').trim(),
-      String(payload.next_action || '').trim(),
-      String(payload.next_action_date || '').trim(),
-      String(payload.owner || 'Founder').trim(),
-      String(payload.notes || '').trim()
+      customerId,
+      customerName,
+      customerPhone,
+      serviceName,
+      reservationDate,
+      reservationTime,
+      durationMin,
+      price,
+      status,
+      String(payload.staff || '').trim(),
+      String(payload.memo || '').trim()
     );
-  return getDeal(db, info.lastInsertRowid);
+
+  return getReservation(db, info.lastInsertRowid);
 }
 
-export function updateDeal(db, id, payload) {
-  const existing = db.prepare('SELECT * FROM deals WHERE id = ?').get(id);
+export function updateReservation(db, id, payload) {
+  const existing = db.prepare('SELECT * FROM reservations WHERE id = ?').get(id);
   if (!existing) return null;
-
-  const pipeline = payload.pipeline && PIPELINES[payload.pipeline] ? payload.pipeline : existing.pipeline;
-  const stage =
-    payload.stage && PIPELINES[pipeline].stages.some((s) => s.id === payload.stage)
-      ? payload.stage
-      : existing.stage;
-  const stageChanged = stage !== existing.stage;
-  const probability =
-    payload.probability !== undefined && payload.probability !== ''
-      ? Math.max(0, Math.min(100, Number(payload.probability)))
-      : stageChanged
-        ? getDefaultProbability(pipeline, stage)
-        : existing.probability;
-  const value = payload.value !== undefined ? Number(payload.value) : existing.value;
-  if (!Number.isFinite(value) || value < 0) throw new Error('Deal value must be a non-negative number');
 
   const next = {
-    title: payload.title !== undefined ? String(payload.title).trim() : existing.title,
-    pipeline,
-    stage,
-    value,
-    currency: payload.currency !== undefined ? String(payload.currency).trim().toUpperCase() : existing.currency,
-    probability,
-    contact_id:
-      payload.contact_id !== undefined
-        ? payload.contact_id
-          ? Number(payload.contact_id)
+    customer_id:
+      payload.customer_id !== undefined
+        ? payload.customer_id
+          ? Number(payload.customer_id)
           : null
-        : existing.contact_id,
-    company: payload.company !== undefined ? String(payload.company).trim() : existing.company,
-    next_action: payload.next_action !== undefined ? String(payload.next_action).trim() : existing.next_action,
-    next_action_date:
-      payload.next_action_date !== undefined ? String(payload.next_action_date).trim() : existing.next_action_date,
-    owner: payload.owner !== undefined ? String(payload.owner).trim() : existing.owner,
-    notes: payload.notes !== undefined ? String(payload.notes).trim() : existing.notes,
+        : existing.customer_id,
+    customer_name:
+      payload.customer_name !== undefined ? String(payload.customer_name).trim() : existing.customer_name,
+    customer_phone:
+      payload.customer_phone !== undefined ? String(payload.customer_phone).trim() : existing.customer_phone,
+    service_name:
+      payload.service_name !== undefined ? String(payload.service_name).trim() : existing.service_name,
+    reservation_date:
+      payload.reservation_date !== undefined ? String(payload.reservation_date).trim() : existing.reservation_date,
+    reservation_time:
+      payload.reservation_time !== undefined ? String(payload.reservation_time).trim() : existing.reservation_time,
+    duration_min:
+      payload.duration_min !== undefined ? Math.max(10, Number(payload.duration_min)) : existing.duration_min,
+    price: payload.price !== undefined ? Math.max(0, Math.round(Number(payload.price))) : existing.price,
+    status: payload.status && VALID_STATUS_IDS.has(payload.status) ? payload.status : existing.status,
+    staff: payload.staff !== undefined ? String(payload.staff).trim() : existing.staff,
+    memo: payload.memo !== undefined ? String(payload.memo).trim() : existing.memo,
   };
-  if (!next.title) throw new Error('Deal title is required');
+
+  if (!next.customer_name) throw new Error('예약 고객 이름은 필수입니다.');
+  if (!next.service_name) throw new Error('서비스/예약 항목은 필수입니다.');
 
   db.prepare(`
-    UPDATE deals
-    SET title = ?, pipeline = ?, stage = ?, value = ?, currency = ?, probability = ?, contact_id = ?, company = ?, next_action = ?, next_action_date = ?, owner = ?, notes = ?, updated_at = datetime('now')
+    UPDATE reservations
+    SET customer_id = ?, customer_name = ?, customer_phone = ?, service_name = ?,
+        reservation_date = ?, reservation_time = ?, duration_min = ?, price = ?,
+        status = ?, staff = ?, memo = ?, updated_at = datetime('now', 'localtime')
     WHERE id = ?
   `).run(
-    next.title,
-    next.pipeline,
-    next.stage,
-    next.value,
-    next.currency,
-    next.probability,
-    next.contact_id,
-    next.company,
-    next.next_action,
-    next.next_action_date,
-    next.owner,
-    next.notes,
+    next.customer_id,
+    next.customer_name,
+    next.customer_phone,
+    next.service_name,
+    next.reservation_date,
+    next.reservation_time,
+    next.duration_min,
+    next.price,
+    next.status,
+    next.staff,
+    next.memo,
     id
   );
-  return getDeal(db, id);
+
+  return getReservation(db, id);
 }
 
-export function deleteDeal(db, id) {
-  const info = db.prepare('DELETE FROM deals WHERE id = ?').run(id);
+export function deleteReservation(db, id) {
+  const info = db.prepare('DELETE FROM reservations WHERE id = ?').run(id);
   return info.changes > 0;
 }
 
-export function listActivities(db, { dealId = null, limit = 50 } = {}) {
-  if (dealId) {
-    return db
-      .prepare(`
-        SELECT a.*, d.title AS deal_title, c.name AS contact_name
-        FROM activities a
-        LEFT JOIN deals d ON a.deal_id = d.id
-        LEFT JOIN contacts c ON a.contact_id = c.id
-        WHERE a.deal_id = ?
-        ORDER BY a.created_at DESC, a.id DESC
-        LIMIT ?
-      `)
-      .all(dealId, limit);
-  }
-  return db
-    .prepare(`
-      SELECT a.*, d.title AS deal_title, c.name AS contact_name
-      FROM activities a
-      LEFT JOIN deals d ON a.deal_id = d.id
-      LEFT JOIN contacts c ON a.contact_id = c.id
-      ORDER BY a.created_at DESC, a.id DESC
-      LIMIT ?
-    `)
-    .all(limit);
-}
-
-export function createActivity(db, payload) {
-  const summary = String(payload.summary || '').trim();
-  if (!summary) throw new Error('Activity summary is required');
-  const info = db
-    .prepare(`
-      INSERT INTO activities (deal_id, contact_id, type, summary, details, due_date, completed)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
-      payload.deal_id ? Number(payload.deal_id) : null,
-      payload.contact_id ? Number(payload.contact_id) : null,
-      String(payload.type || 'note').trim(),
-      summary,
-      String(payload.details || '').trim(),
-      String(payload.due_date || '').trim(),
-      payload.completed ? 1 : 0
-    );
-  return db.prepare('SELECT * FROM activities WHERE id = ?').get(info.lastInsertRowid);
-}
-
-export function toggleActivity(db, id) {
-  const existing = db.prepare('SELECT * FROM activities WHERE id = ?').get(id);
-  if (!existing) return null;
-  const nextCompleted = existing.completed ? 0 : 1;
-  db.prepare('UPDATE activities SET completed = ? WHERE id = ?').run(nextCompleted, id);
-  return db.prepare('SELECT * FROM activities WHERE id = ?').get(id);
-}
-
-export function deleteActivity(db, id) {
-  const info = db.prepare('DELETE FROM activities WHERE id = ?').run(id);
-  return info.changes > 0;
-}
+/* -------------------- Dashboard & Exports -------------------- */
 
 export function getDashboardMetrics(db) {
-  const deals = db.prepare('SELECT * FROM deals').all();
-  const contactsCount = db.prepare('SELECT COUNT(*) as count FROM contacts').get().count;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateOffset(0);
+  const weekEnd = getLocalDateOffset(6);
+  const reservations = db.prepare('SELECT * FROM reservations').all();
+  const customers = db.prepare('SELECT grade FROM customers').all();
 
-  const summarize = (pipelineKey) => {
-    const closedLose = pipelineKey === 'sales' ? 'lost' : 'passed';
-    const closedWin = pipelineKey === 'sales' ? 'won' : 'closed';
-    const items = deals.filter((d) => d.pipeline === pipelineKey);
-    const open = items.filter((d) => d.stage !== closedLose && d.stage !== closedWin);
-    const won = items.filter((d) => d.stage === closedWin);
-    const lost = items.filter((d) => d.stage === closedLose);
-    const totalPipeline = open.reduce((sum, d) => sum + Number(d.value || 0), 0);
-    const weightedForecast = open.reduce(
-      (sum, d) => sum + Number(d.value || 0) * (Number(d.probability || 0) / 100),
-      0
-    );
-    const closedValue = won.reduce((sum, d) => sum + Number(d.value || 0), 0);
-    const closedCount = won.length + lost.length;
-    const winRate = closedCount > 0 ? Math.round((won.length / closedCount) * 100) : null;
-
-    return {
-      totalDeals: items.length,
-      openDeals: open.length,
-      wonDeals: won.length,
-      totalPipeline: Math.round(totalPipeline),
-      weightedForecast: Math.round(weightedForecast),
-      closedValue: Math.round(closedValue),
-      winRate,
-    };
-  };
-
-  const overdueFollowups = deals.filter(
-    (d) =>
-      d.next_action_date &&
-      d.next_action_date < today &&
-      !['won', 'lost', 'closed', 'passed'].includes(d.stage)
-  );
-
-  const dueToday = deals.filter(
-    (d) =>
-      d.next_action_date &&
-      d.next_action_date === today &&
-      !['won', 'lost', 'closed', 'passed'].includes(d.stage)
-  );
+  const todayAll = reservations.filter((r) => r.reservation_date === today && r.status !== 'cancelled');
+  const todayConfirmed = todayAll.filter((r) => r.status === 'confirmed' || r.status === 'completed').length;
+  const pendingCount = reservations.filter((r) => r.status === 'pending' && r.reservation_date >= today).length;
+  const weekUpcoming = reservations.filter(
+    (r) =>
+      r.reservation_date >= today &&
+      r.reservation_date <= weekEnd &&
+      (r.status === 'confirmed' || r.status === 'pending')
+  ).length;
+  const expectedRevenue = reservations
+    .filter((r) => r.status === 'confirmed' || r.status === 'completed')
+    .reduce((sum, r) => sum + Number(r.price || 0), 0);
+  const vipCount = customers.filter((c) => c.grade === 'vip' || c.grade === 'regular').length;
 
   return {
-    sales: summarize('sales'),
-    fundraising: summarize('fundraising'),
-    contactsCount,
-    overdueCount: overdueFollowups.length,
-    dueTodayCount: dueToday.length,
-    overdueDeals: overdueFollowups.slice(0, 5),
+    today,
+    todayCount: todayAll.length,
+    todayConfirmed,
+    pendingCount,
+    weekUpcoming,
+    expectedRevenue,
+    totalCustomers: customers.length,
+    vipCount,
   };
 }
 
 export function exportAllData(db) {
   return {
     exportedAt: new Date().toISOString(),
-    version: '0.1.0',
-    contacts: db.prepare('SELECT * FROM contacts ORDER BY id ASC').all(),
-    deals: db.prepare('SELECT * FROM deals ORDER BY id ASC').all(),
-    activities: db.prepare('SELECT * FROM activities ORDER BY id ASC').all(),
+    version: '0.2.0',
+    customers: db.prepare('SELECT * FROM customers ORDER BY id ASC').all(),
+    reservations: db.prepare('SELECT * FROM reservations ORDER BY id ASC').all(),
+    customer_notes: db.prepare('SELECT * FROM customer_notes ORDER BY id ASC').all(),
   };
 }
 
-export function dealsToCsv(deals) {
-  const headers = [
-    'id',
-    'title',
-    'pipeline',
-    'stage',
-    'value',
-    'currency',
-    'probability',
-    'company',
-    'contact_name',
-    'contact_email',
-    'next_action',
-    'next_action_date',
-    'owner',
-    'notes',
-  ];
+function toCsvWithBom(headers, rows) {
   const escapeCell = (val) => {
     const str = String(val ?? '');
     if (/[",\n\r]/.test(str)) {
@@ -660,9 +606,47 @@ export function dealsToCsv(deals) {
     }
     return str;
   };
-  const lines = [headers.join(',')];
-  for (const deal of deals) {
-    lines.push(headers.map((h) => escapeCell(deal[h])).join(','));
+  const lines = [headers.map((h) => escapeCell(h.label)).join(',')];
+  for (const row of rows) {
+    lines.push(headers.map((h) => escapeCell(row[h.key])).join(','));
   }
-  return lines.join('\r\n');
+  // Prepend UTF-8 BOM so Korean text opens cleanly in Microsoft Excel
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+export function reservationsToCsv(rows) {
+  return toCsvWithBom(
+    [
+      { key: 'id', label: '번호' },
+      { key: 'reservation_date', label: '예약일' },
+      { key: 'reservation_time', label: '시간' },
+      { key: 'customer_name', label: '고객명' },
+      { key: 'customer_phone', label: '연락처' },
+      { key: 'service_name', label: '서비스명' },
+      { key: 'duration_min', label: '소요시간(분)' },
+      { key: 'price', label: '금액(원)' },
+      { key: 'status', label: '상태' },
+      { key: 'staff', label: '담당자' },
+      { key: 'memo', label: '메모' },
+    ],
+    rows
+  );
+}
+
+export function customersToCsv(rows) {
+  return toCsvWithBom(
+    [
+      { key: 'id', label: '번호' },
+      { key: 'name', label: '고객명' },
+      { key: 'phone', label: '연락처' },
+      { key: 'email', label: '이메일' },
+      { key: 'grade', label: '등급' },
+      { key: 'tags', label: '태그' },
+      { key: 'reservation_count', label: '총예약수' },
+      { key: 'total_spent', label: '누적금액(원)' },
+      { key: 'last_reservation_date', label: '최근예약일' },
+      { key: 'memo', label: '메모' },
+    ],
+    rows
+  );
 }

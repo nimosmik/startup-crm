@@ -2,25 +2,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PIPELINES,
-  createActivity,
-  createContact,
-  createDeal,
-  dealsToCsv,
-  deleteActivity,
-  deleteContact,
-  deleteDeal,
+  CUSTOMER_GRADES,
+  RESERVATION_STATUSES,
+  addCustomerNote,
+  createCustomer,
+  createReservation,
+  customersToCsv,
+  deleteCustomer,
+  deleteCustomerNote,
+  deleteReservation,
   exportAllData,
+  getCustomer,
   getDashboardMetrics,
-  getDeal,
-  listActivities,
-  listContacts,
-  listDeals,
-  toggleActivity,
-  updateContact,
-  updateDeal,
+  getReservation,
+  listCustomers,
+  listReservations,
+  reservationsToCsv,
+  updateCustomer,
+  updateReservation,
 } from './db.js';
-import { draftFollowupWithClaude, parseMeetingNoteOffline } from './ai.js';
+import { generateReservationMessage } from './ai.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -60,7 +61,7 @@ async function readJsonBody(req) {
   for await (const chunk of req) {
     total += chunk.length;
     if (total > 1_000_000) {
-      throw new Error('Request payload too large');
+      throw new Error('요청 데이터가 너무 큽니다.');
     }
     chunks.push(chunk);
   }
@@ -69,7 +70,7 @@ async function readJsonBody(req) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error('Invalid JSON body');
+    throw new Error('올바르지 않은 JSON 형식입니다.');
   }
 }
 
@@ -98,137 +99,138 @@ export function createRequestHandler(db) {
     const method = (req.method || 'GET').toUpperCase();
 
     try {
-      // Health & metadata
+      // Health & Metadata
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, {
           status: 'ok',
-          version: '0.1.0',
+          version: '0.2.0',
           aiEnabled: Boolean(process.env.ANTHROPIC_API_KEY),
         });
       }
 
-      if (pathname === '/api/pipelines' && method === 'GET') {
-        return sendJson(res, 200, { pipelines: PIPELINES });
+      if (pathname === '/api/meta' && method === 'GET') {
+        return sendJson(res, 200, {
+          statuses: RESERVATION_STATUSES,
+          grades: CUSTOMER_GRADES,
+        });
       }
 
       if (pathname === '/api/dashboard' && method === 'GET') {
         return sendJson(res, 200, getDashboardMetrics(db));
       }
 
-      // Contacts
-      if (pathname === '/api/contacts' && method === 'GET') {
-        const contacts = listContacts(db, {
+      // Reservations
+      if (pathname === '/api/reservations' && method === 'GET') {
+        const reservations = listReservations(db, {
           q: url.searchParams.get('q') || '',
-          category: url.searchParams.get('category') || '',
+          status: url.searchParams.get('status') || '',
+          range: url.searchParams.get('range') || '',
+          date: url.searchParams.get('date') || '',
         });
-        return sendJson(res, 200, { contacts });
+        return sendJson(res, 200, { reservations });
       }
 
-      if (pathname === '/api/contacts' && method === 'POST') {
+      if (pathname === '/api/reservations' && method === 'POST') {
         const body = await readJsonBody(req);
-        const contact = createContact(db, body);
-        return sendJson(res, 201, { contact });
+        const reservation = createReservation(db, body);
+        return sendJson(res, 201, { reservation });
       }
 
-      const contactMatch = pathname.match(/^\/api\/contacts\/(\d+)$/);
-      if (contactMatch) {
-        const id = Number(contactMatch[1]);
-        if (method === 'PATCH' || method === 'PUT') {
-          const body = await readJsonBody(req);
-          const contact = updateContact(db, id, body);
-          if (!contact) return sendJson(res, 404, { error: 'Contact not found' });
-          return sendJson(res, 200, { contact });
-        }
-        if (method === 'DELETE') {
-          const deleted = deleteContact(db, id);
-          if (!deleted) return sendJson(res, 404, { error: 'Contact not found' });
-          return sendJson(res, 200, { deleted: true });
-        }
-      }
-
-      // Deals
-      if (pathname === '/api/deals' && method === 'GET') {
-        const deals = listDeals(db, {
-          pipeline: url.searchParams.get('pipeline') || '',
-          stage: url.searchParams.get('stage') || '',
-          q: url.searchParams.get('q') || '',
-        });
-        return sendJson(res, 200, { deals });
-      }
-
-      if (pathname === '/api/deals' && method === 'POST') {
-        const body = await readJsonBody(req);
-        const deal = createDeal(db, body);
-        return sendJson(res, 201, { deal });
-      }
-
-      const dealMatch = pathname.match(/^\/api\/deals\/(\d+)$/);
-      if (dealMatch) {
-        const id = Number(dealMatch[1]);
+      const resMatch = pathname.match(/^\/api\/reservations\/(\d+)$/);
+      if (resMatch) {
+        const id = Number(resMatch[1]);
         if (method === 'GET') {
-          const deal = getDeal(db, id);
-          if (!deal) return sendJson(res, 404, { error: 'Deal not found' });
-          return sendJson(res, 200, { deal });
+          const reservation = getReservation(db, id);
+          if (!reservation) return sendJson(res, 404, { error: '예약을 찾을 수 없습니다.' });
+          return sendJson(res, 200, { reservation });
         }
         if (method === 'PATCH' || method === 'PUT') {
           const body = await readJsonBody(req);
-          const deal = updateDeal(db, id, body);
-          if (!deal) return sendJson(res, 404, { error: 'Deal not found' });
-          return sendJson(res, 200, { deal });
+          const reservation = updateReservation(db, id, body);
+          if (!reservation) return sendJson(res, 404, { error: '예약을 찾을 수 없습니다.' });
+          return sendJson(res, 200, { reservation });
         }
         if (method === 'DELETE') {
-          const deleted = deleteDeal(db, id);
-          if (!deleted) return sendJson(res, 404, { error: 'Deal not found' });
+          const deleted = deleteReservation(db, id);
+          if (!deleted) return sendJson(res, 404, { error: '예약을 찾을 수 없습니다.' });
           return sendJson(res, 200, { deleted: true });
         }
       }
 
-      const dealDraftMatch = pathname.match(/^\/api\/deals\/(\d+)\/draft-followup$/);
-      if (dealDraftMatch && method === 'POST') {
-        const id = Number(dealDraftMatch[1]);
-        const deal = getDeal(db, id);
-        if (!deal) return sendJson(res, 404, { error: 'Deal not found' });
-        const draft = await draftFollowupWithClaude(deal, deal.activities || []);
+      const resMsgMatch = pathname.match(/^\/api\/reservations\/(\d+)\/message$/);
+      if (resMsgMatch && method === 'POST') {
+        const reservation = getReservation(db, Number(resMsgMatch[1]));
+        if (!reservation) return sendJson(res, 404, { error: '예약을 찾을 수 없습니다.' });
+        const draft = await generateReservationMessage(reservation);
         return sendJson(res, 200, { draft });
       }
 
-      // Activities
-      if (pathname === '/api/activities' && method === 'GET') {
-        const dealId = url.searchParams.get('deal_id');
-        const activities = listActivities(db, {
-          dealId: dealId ? Number(dealId) : null,
+      // Customers
+      if (pathname === '/api/customers' && method === 'GET') {
+        const customers = listCustomers(db, {
+          q: url.searchParams.get('q') || '',
+          grade: url.searchParams.get('grade') || '',
         });
-        return sendJson(res, 200, { activities });
+        return sendJson(res, 200, { customers });
       }
 
-      if (pathname === '/api/activities' && method === 'POST') {
+      if (pathname === '/api/customers' && method === 'POST') {
         const body = await readJsonBody(req);
-        const activity = createActivity(db, body);
-        return sendJson(res, 201, { activity });
+        const customer = createCustomer(db, body);
+        return sendJson(res, 201, { customer });
       }
 
-      const activityToggleMatch = pathname.match(/^\/api\/activities\/(\d+)\/toggle$/);
-      if (activityToggleMatch && method === 'POST') {
-        const activity = toggleActivity(db, Number(activityToggleMatch[1]));
-        if (!activity) return sendJson(res, 404, { error: 'Activity not found' });
-        return sendJson(res, 200, { activity });
+      const custMatch = pathname.match(/^\/api\/customers\/(\d+)$/);
+      if (custMatch) {
+        const id = Number(custMatch[1]);
+        if (method === 'GET') {
+          const customer = getCustomer(db, id);
+          if (!customer) return sendJson(res, 404, { error: '고객을 찾을 수 없습니다.' });
+          return sendJson(res, 200, { customer });
+        }
+        if (method === 'PATCH' || method === 'PUT') {
+          const body = await readJsonBody(req);
+          const customer = updateCustomer(db, id, body);
+          if (!customer) return sendJson(res, 404, { error: '고객을 찾을 수 없습니다.' });
+          return sendJson(res, 200, { customer });
+        }
+        if (method === 'DELETE') {
+          const deleted = deleteCustomer(db, id);
+          if (!deleted) return sendJson(res, 404, { error: '고객을 찾을 수 없습니다.' });
+          return sendJson(res, 200, { deleted: true });
+        }
       }
 
-      const activityMatch = pathname.match(/^\/api\/activities\/(\d+)$/);
-      if (activityMatch && method === 'DELETE') {
-        const deleted = deleteActivity(db, Number(activityMatch[1]));
-        if (!deleted) return sendJson(res, 404, { error: 'Activity not found' });
+      const custNoteMatch = pathname.match(/^\/api\/customers\/(\d+)\/notes$/);
+      if (custNoteMatch && method === 'POST') {
+        const body = await readJsonBody(req);
+        const note = addCustomerNote(db, Number(custNoteMatch[1]), body);
+        if (!note) return sendJson(res, 404, { error: '고객을 찾을 수 없습니다.' });
+        return sendJson(res, 201, { note });
+      }
+
+      const delNoteMatch = pathname.match(/^\/api\/notes\/(\d+)$/);
+      if (delNoteMatch && method === 'DELETE') {
+        const deleted = deleteCustomerNote(db, Number(delNoteMatch[1]));
+        if (!deleted) return sendJson(res, 404, { error: '메모를 찾을 수 없습니다.' });
         return sendJson(res, 200, { deleted: true });
       }
 
-      // Smart Note Parser
-      if (pathname === '/api/ai/parse-note' && method === 'POST') {
-        const body = await readJsonBody(req);
-        const parsed = parseMeetingNoteOffline(body.text || '');
-        return sendJson(res, 200, { parsed });
+      // Exports (UTF-8 BOM CSV for Korean Excel + JSON backup)
+      if (pathname === '/api/export/reservations.csv' && method === 'GET') {
+        const csv = reservationsToCsv(listReservations(db));
+        return sendText(res, 200, 'text/csv; charset=utf-8', csv, {
+          'Content-Disposition': 'attachment; filename="reservations.csv"',
+        });
       }
 
-      // Exports
+      if (pathname === '/api/export/customers.csv' && method === 'GET') {
+        const csv = customersToCsv(listCustomers(db));
+        return sendText(res, 200, 'text/csv; charset=utf-8', csv, {
+          'Content-Disposition': 'attachment; filename="customers.csv"',
+        });
+      }
+
       if (pathname === '/api/export/json' && method === 'GET') {
         const backup = exportAllData(db);
         return sendText(
@@ -240,25 +242,15 @@ export function createRequestHandler(db) {
         );
       }
 
-      if (pathname === '/api/export/csv' && method === 'GET') {
-        const pipeline = url.searchParams.get('pipeline') || '';
-        const deals = listDeals(db, { pipeline });
-        const csv = dealsToCsv(deals);
-        return sendText(res, 200, 'text/csv; charset=utf-8', csv, {
-          'Content-Disposition': `attachment; filename="startup-crm-${pipeline || 'all'}-deals.csv"`,
-        });
-      }
-
       if (pathname.startsWith('/api/')) {
-        return sendJson(res, 404, { error: 'API route not found' });
+        return sendJson(res, 404, { error: 'API 경로를 찾을 수 없습니다.' });
       }
 
       return serveStatic(res, pathname);
     } catch (err) {
-      const isClientError =
-        /required|invalid|must be|too large/i.test(err.message || '');
+      const isClientError = /필수|형식|입력|너무 큽니다|올바르지/i.test(err.message || '');
       return sendJson(res, isClientError ? 400 : 500, {
-        error: err.message || 'Internal server error',
+        error: err.message || '서버 오류가 발생했습니다.',
       });
     }
   };

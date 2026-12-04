@@ -2,7 +2,7 @@ import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from '../src/server.js';
 
-describe('HTTP REST API Integration', () => {
+describe('HTTP REST API Integration (Korean CRM)', () => {
   let ctx;
 
   after(async () => {
@@ -12,61 +12,63 @@ describe('HTTP REST API Integration', () => {
     }
   });
 
-  it('serves health, static UI, CRUD endpoints, parser, and exports', async () => {
+  it('serves Seed UI assets, reservations, customers, notes, messages, and BOM CSV', async () => {
     ctx = await startServer({ port: 0, host: '127.0.0.1', dbPath: ':memory:', seedDemo: true });
     const base = `http://127.0.0.1:${ctx.port}`;
 
-    // Health
-    const healthRes = await fetch(`${base}/api/health`);
-    assert.equal(healthRes.status, 200);
-    const health = await healthRes.json();
+    // Health & Seed UI static assets
+    const health = await (await fetch(`${base}/api/health`)).json();
     assert.equal(health.status, 'ok');
 
-    // Static HTML & Design System assets
-    const uiRes = await fetch(`${base}/`);
-    assert.equal(uiRes.status, 200);
-    const html = await uiRes.text();
-    assert.match(html, /startup-crm/);
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /예약 관리/);
     assert.match(html, /design-system\/tokens\.css/);
 
     const tokensRes = await fetch(`${base}/design-system/tokens.css`);
     assert.equal(tokensRes.status, 200);
-    const uiKitRes = await fetch(`${base}/design-system/components/index.js`);
-    assert.equal(uiKitRes.status, 200);
 
-    // Create deal
-    const createRes = await fetch(`${base}/api/deals`, {
+    // Create reservation
+    const createRes = await fetch(`${base}/api/reservations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: 'Beta Corp Pilot',
-        pipeline: 'sales',
-        stage: 'proposal',
-        value: 15000,
-        company: 'Beta Corp',
+        customer_name: '오민지',
+        customer_phone: '010-4444-5555',
+        service_name: '초기 진단 세션',
+        reservation_date: '2026-12-15',
+        reservation_time: '15:00',
+        price: 70000,
       }),
     });
     assert.equal(createRes.status, 201);
-    const { deal } = await createRes.json();
-    assert.equal(deal.title, 'Beta Corp Pilot');
+    const { reservation } = await createRes.json();
+    assert.equal(reservation.customer_name, '오민지');
 
-    // Draft follow-up
-    const draftRes = await fetch(`${base}/api/deals/${deal.id}/draft-followup`, {
+    // Generate Korean reminder message
+    const msgRes = await fetch(`${base}/api/reservations/${reservation.id}/message`, {
       method: 'POST',
     });
-    assert.equal(draftRes.status, 200);
-    const { draft } = await draftRes.json();
-    assert.ok(draft.subject && draft.body);
+    assert.equal(msgRes.status, 200);
+    const { draft } = await msgRes.json();
+    assert.match(draft.message, /오민지님/);
 
-    // Export CSV & JSON
-    const csvRes = await fetch(`${base}/api/export/csv?pipeline=sales`);
-    assert.equal(csvRes.status, 200);
-    const csv = await csvRes.text();
-    assert.match(csv, /Beta Corp Pilot/);
+    // Add note to auto-created customer
+    const noteRes = await fetch(`${base}/api/customers/${reservation.customer_id}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'consult', content: '카카오톡으로 안내 완료' }),
+    });
+    assert.equal(noteRes.status, 201);
 
-    const jsonRes = await fetch(`${base}/api/export/json`);
-    assert.equal(jsonRes.status, 200);
-    const backup = await jsonRes.json();
-    assert.ok(Array.isArray(backup.deals) && backup.deals.length >= 4);
+    // Exports
+    const resCsv = await (await fetch(`${base}/api/export/reservations.csv`)).text();
+    assert.match(resCsv, /오민지/);
+
+    const custCsv = await (await fetch(`${base}/api/export/customers.csv`)).text();
+    assert.match(custCsv, /오민지/);
+
+    const backup = await (await fetch(`${base}/api/export/json`)).json();
+    assert.ok(Array.isArray(backup.customers) && backup.customers.length >= 6);
+    assert.ok(Array.isArray(backup.reservations) && backup.reservations.length >= 7);
   });
 });

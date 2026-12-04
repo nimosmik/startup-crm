@@ -3,20 +3,20 @@ import {
   Badge,
   Button,
   Card,
-  CategoryBadge,
-  DueBadge,
   EmptyState,
+  GradeBadge,
   ListRow,
   SegmentedControl,
   StatCard,
+  StatusBadge,
   showToast,
 } from '../../design-system/components/index.js';
 
 /**
- * Interactive Seed UI Component Showcase.
+ * Interactive Seed UI Component Showcase (Korean-first).
  */
 export function DesignSystemView() {
-  let demoSegment = 'all';
+  let demoSegment = 'today';
   const segHost = el('div', { className: 'showcase-row' });
 
   function renderSegment() {
@@ -24,14 +24,14 @@ export function DesignSystemView() {
       SegmentedControl({
         value: demoSegment,
         options: [
-          { value: 'all', label: 'All Deals' },
-          { value: 'sales', label: 'Sales' },
-          { value: 'ir', label: 'Investor IR' },
+          { value: 'today', label: '오늘' },
+          { value: 'week', label: '이번 주' },
+          { value: 'all', label: '전체 예약' },
         ],
         onChange: (next) => {
           demoSegment = next;
           renderSegment();
-          showToast(`Selected tab: ${next}`);
+          showToast(`선택된 탭: ${next}`);
         },
       })
     );
@@ -39,62 +39,69 @@ export function DesignSystemView() {
   renderSegment();
 
   const buttonsCard = Card({
-    title: 'Button Primitives (ui-btn)',
-    subtitle: 'Warm Coral Orange primary, soft tinted, secondary, ghost, danger & size scale.',
+    title: 'Button 컴포넌트 (ui-btn)',
+    subtitle: '웜 코랄 오렌지(#EA580C) 메인 버튼, 소프트 틴트, 보조, 고스트, 위험 버튼과 3단계 크기.',
     children: [
       el('div', { className: 'showcase-row' }, [
-        Button({ label: 'Primary', variant: 'primary', onClick: () => showToast('Primary clicked') }),
-        Button({ label: 'Soft Coral', variant: 'soft', onClick: () => showToast('Soft clicked') }),
-        Button({ label: 'Secondary', variant: 'secondary', onClick: () => showToast('Secondary clicked') }),
-        Button({ label: 'Ghost', variant: 'ghost', onClick: () => showToast('Ghost clicked') }),
-        Button({ label: 'Danger', variant: 'danger', onClick: () => showToast('Danger clicked') }),
+        Button({ label: '기본 버튼', variant: 'primary', onClick: () => showToast('기본 버튼 클릭') }),
+        Button({ label: '소프트 코랄', variant: 'soft', onClick: () => showToast('소프트 버튼 클릭') }),
+        Button({ label: '보조 버튼', variant: 'secondary', onClick: () => showToast('보조 버튼 클릭') }),
+        Button({ label: '고스트', variant: 'ghost', onClick: () => showToast('고스트 버튼 클릭') }),
+        Button({ label: '삭제 / 위험', variant: 'danger', onClick: () => showToast('위험 버튼 클릭') }),
       ]),
       el('div', { className: 'showcase-row' }, [
-        Button({ label: 'Small', variant: 'primary', size: 'sm' }),
-        Button({ label: 'Medium', variant: 'primary', size: 'md' }),
-        Button({ label: 'Large CTA', variant: 'primary', size: 'lg' }),
-        Button({ label: 'Disabled', variant: 'primary', disabled: true }),
+        Button({ label: '작게 (sm)', variant: 'primary', size: 'sm' }),
+        Button({ label: '보통 (md)', variant: 'primary', size: 'md' }),
+        Button({ label: '크게 (lg)', variant: 'primary', size: 'lg' }),
+        Button({ label: '비활성', variant: 'primary', disabled: true }),
       ]),
     ],
   });
 
   const badgesCard = Card({
-    title: 'Badges & Segmented Control',
-    subtitle: 'Soft semantic pills and pill-shaped tab switcher.',
+    title: '상태·등급 배지 & 세그먼트 탭',
+    subtitle: '예약 상태, 고객 등급 배지와 알약형 세그먼트 전환기.',
     children: [
       el('div', { className: 'showcase-row' }, [
-        Badge({ label: 'Coral Brand', tone: 'brand' }),
-        Badge({ label: 'Green', tone: 'green' }),
-        Badge({ label: 'Red', tone: 'red' }),
-        Badge({ label: 'Amber', tone: 'yellow' }),
-        Badge({ label: 'Purple', tone: 'purple' }),
-        CategoryBadge('investor'),
-        DueBadge('2025-01-01'),
+        StatusBadge('pending'),
+        StatusBadge('confirmed'),
+        StatusBadge('completed'),
+        StatusBadge('cancelled'),
+        StatusBadge('noshow'),
+      ]),
+      el('div', { className: 'showcase-row' }, [
+        GradeBadge('vip'),
+        GradeBadge('regular'),
+        GradeBadge('new'),
+        GradeBadge('inactive'),
       ]),
       segHost,
     ],
   });
 
   const listRowCard = Card({
-    title: 'ListRow (3-Slot Pattern)',
-    subtitle: 'Avatar/Icon + Title/Badge/Subtitle + Right CTA slot.',
+    title: 'ListRow (3-슬롯 리스트 행)',
+    subtitle: '시간/아바타 + 고객명·배지·서브텍스트 + 우측 금액/빠른 액션 슬롯.',
     children: [
       el('div', { className: 'ui-list' }, [
         ListRow({
-          avatarText: 'Elena Rostova',
-          avatarTone: 'purple',
-          title: 'Elena Rostova',
-          badge: CategoryBadge('investor'),
-          subtitle: 'Seed Partner · Northstar Ventures · $750k Diligence',
-          right: Button({ label: 'View', variant: 'soft', size: 'sm', onClick: () => showToast('ListRow action') }),
+          avatarText: '10:30',
+          avatarTone: 'brand',
+          title: '김지민님',
+          badge: StatusBadge('confirmed'),
+          subtitle: '1:1 맞춤 컨설팅 (60분) · 담당 대표 · 010-2341-8890',
+          right: [
+            Badge({ label: '120,000원', tone: 'green' }),
+            Button({ label: '완료', variant: 'soft', size: 'sm', onClick: () => showToast('예약 완료 처리 예시') }),
+          ],
         }),
         ListRow({
-          avatarText: 'Sarah Chen',
+          avatarText: '최유진',
           avatarTone: 'brand',
-          title: 'Sarah Chen',
-          badge: CategoryBadge('customer'),
-          subtitle: 'VP of Engineering · Acme Labs · 25-seat Annual Plan',
-          right: Badge({ label: '$18,000', tone: 'green' }),
+          title: '최유진',
+          badge: GradeBadge('vip'),
+          subtitle: '010-7743-1920 · 예약 4회 · 누적 540,000원',
+          right: Button({ label: '+ 예약 잡기', variant: 'soft', size: 'sm', onClick: () => showToast('빠른 예약 예시') }),
         }),
       ]),
     ],
@@ -102,18 +109,18 @@ export function DesignSystemView() {
 
   const feedbackCard = Card({
     title: 'StatCard & EmptyState',
-    subtitle: 'KPI cards and zero-data guidance built with Seed UI.',
+    subtitle: '대시보드 핵심 지표 카드와 빈 화면 안내 컴포넌트.',
     children: [
       el('div', { className: 'split-grid', style: { marginBottom: '12px' } }, [
-        StatCard({ label: 'Weighted Pipeline', value: '$142,500', sub: '12 active deals' }),
-        StatCard({ label: 'Overdue Follow-ups', value: '2', sub: 'Action needed today', tone: 'danger' }),
+        StatCard({ label: '오늘 예약', value: '3건', sub: '확정 2건 · 대기 1건' }),
+        StatCard({ label: '이번 주 예상 매출', value: '445,000원', sub: '확정 + 완료 합산' }),
       ]),
       EmptyState({
         icon: '🌱',
-        title: 'Seed UI Foundation',
-        description: 'Zero npm dependencies — Warm Coral tokens + modular ES primitives built for early-stage teams.',
-        actionLabel: 'Trigger Toast',
-        onAction: () => showToast('Seed UI Toast feedback!'),
+        title: 'Seed UI 디자인 시스템',
+        description: '외부 패키지 의존성 없이 빠르게 확장할 수 있는 한국어 고객·예약 관리 UI 기반입니다.',
+        actionLabel: '토스트 알림 테스트',
+        onAction: () => showToast('Seed UI 토스트 알림이 정상 동작합니다!'),
       }),
     ],
   });

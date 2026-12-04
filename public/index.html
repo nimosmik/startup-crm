@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>startup-crm — Lightweight Open-Source CRM for Early-Stage Startups</title>
+  <title>startup-crm — 가벼운 한국어 고객·예약 관리 CRM</title>
   <link rel="stylesheet" href="/design-system/tokens.css" />
   <link rel="stylesheet" href="/design-system/primitives.css" />
   <link rel="stylesheet" href="/design-system/layout.css" />
@@ -15,49 +15,37 @@
         <div class="brand-mark">S</div>
         <div>
           <div class="brand-name">startup-crm</div>
-          <div class="brand-sub">Seed UI · Open CRM</div>
+          <div class="brand-sub">고객·예약 관리 · Seed UI</div>
         </div>
       </div>
 
-      <nav class="nav" aria-label="Main navigation">
-        <div class="nav-section-label" data-i18n="nav_workspace">Workspace</div>
-        <button class="nav-item active" data-view="sales" type="button">
-          <span>📊</span>
-          <span data-i18n="nav_sales">Sales Pipeline</span>
+      <nav class="nav" aria-label="주 메뉴">
+        <div class="nav-section-label">운영 관리</div>
+        <button class="nav-item active" data-view="reservations" type="button">
+          <span>📅</span>
+          <span>예약 관리</span>
         </button>
-        <button class="nav-item" data-view="fundraising" type="button">
-          <span>🚀</span>
-          <span data-i18n="nav_ir">Investor IR</span>
-        </button>
-        <button class="nav-item" data-view="contacts" type="button">
+        <button class="nav-item" data-view="customers" type="button">
           <span>👥</span>
-          <span data-i18n="nav_contacts">Contacts</span>
-        </button>
-        <button class="nav-item" data-view="parser" type="button">
-          <span>✨</span>
-          <span data-i18n="nav_parser">Smart Note Parser</span>
-        </button>
-        <button class="nav-item" data-view="activities" type="button">
-          <span>🕒</span>
-          <span data-i18n="nav_activities">Activity Feed</span>
+          <span>고객 관리</span>
         </button>
 
-        <div class="nav-section-label" data-i18n="nav_system">Seed UI</div>
+        <div class="nav-section-label">디자인 시스템</div>
         <button class="nav-item" data-view="uikit" type="button">
           <span>🌱</span>
-          <span data-i18n="nav_uikit">Seed UI Kit</span>
+          <span>Seed UI 키트</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div id="aiStatusSlot"></div>
         <div class="footer-grid">
-          <a class="ui-btn ui-btn--secondary ui-btn--sm" id="exportCsvLink" href="/api/export/csv">CSV</a>
-          <a class="ui-btn ui-btn--secondary ui-btn--sm" href="/api/export/json">JSON</a>
+          <a class="ui-btn ui-btn--secondary ui-btn--sm" href="/api/export/reservations.csv">예약 CSV</a>
+          <a class="ui-btn ui-btn--secondary ui-btn--sm" href="/api/export/customers.csv">고객 CSV</a>
         </div>
         <div class="footer-grid">
-          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="langToggleBtn" type="button">KO / EN</button>
-          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="themeToggleBtn" type="button">Theme</button>
+          <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/api/export/json">JSON 백업</a>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="themeToggleBtn" type="button">다크 모드</button>
         </div>
       </div>
     </aside>
@@ -65,145 +53,144 @@
     <main class="main">
       <header class="topbar">
         <div>
-          <h1 id="pageTitle">Sales Pipeline</h1>
-          <p id="pageSubtitle">Track B2B leads, deals, and follow-ups with zero bloat.</p>
+          <h1 id="pageTitle">예약 관리</h1>
+          <p id="pageSubtitle">오늘 예약과 이번 주 일정을 한눈에 확인하고 상태를 빠르게 변경하세요.</p>
         </div>
         <div class="topbar-actions">
           <input
             type="search"
             id="globalSearch"
             class="ui-input search-box"
-            placeholder="Search deals, companies, contacts..."
-            aria-label="Search"
+            placeholder="고객명, 연락처, 서비스 검색..."
+            aria-label="검색"
           />
-          <button class="ui-btn ui-btn--soft ui-btn--md" id="newContactBtn" type="button" data-i18n="btn_new_contact">+ Contact</button>
-          <button class="ui-btn ui-btn--primary ui-btn--md" id="newDealBtn" type="button" data-i18n="btn_new_deal">+ New Deal</button>
+          <button class="ui-btn ui-btn--soft ui-btn--md" id="newCustomerBtn" type="button">+ 고객 등록</button>
+          <button class="ui-btn ui-btn--primary ui-btn--md" id="newReservationBtn" type="button">+ 새 예약</button>
         </div>
       </header>
 
-      <section class="kpi-grid" id="kpiGrid" aria-label="Key metrics"></section>
+      <section class="kpi-grid" id="kpiGrid" aria-label="주요 현황"></section>
       <section id="contentArea"></section>
     </main>
   </div>
 
-  <!-- Deal Create/Edit Modal -->
-  <div class="ui-backdrop ui-backdrop--center hidden" id="dealModal">
-    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="dealModalTitle">
+  <!-- 예약 등록/수정 모달 -->
+  <div class="ui-backdrop ui-backdrop--center hidden" id="reservationModal">
+    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="reservationModalTitle">
       <div class="ui-modal__header">
-        <h2 class="ui-modal__title" id="dealModalTitle">New Deal</h2>
-        <button class="ui-icon-btn" data-close-modal="dealModal" type="button" aria-label="Close">✕</button>
+        <h2 class="ui-modal__title" id="reservationModalTitle">새 예약 등록</h2>
+        <button class="ui-icon-btn" data-close-modal="reservationModal" type="button" aria-label="닫기">✕</button>
       </div>
-      <form id="dealForm" class="form-grid">
+      <form id="reservationForm" class="form-grid">
         <input type="hidden" name="id" />
         <label class="ui-field span-2">
-          <span class="ui-field__label">Title *</span>
-          <input class="ui-input" type="text" name="title" required placeholder="e.g. Acme Labs — Annual Team Plan" />
-        </label>
-        <label class="ui-field">
-          <span class="ui-field__label">Pipeline</span>
-          <select class="ui-select" name="pipeline" id="dealPipelineSelect">
-            <option value="sales">Sales Pipeline</option>
-            <option value="fundraising">Investor IR</option>
+          <span class="ui-field__label">기존 고객 선택 (선택 사항 — 미선택 시 아래 입력으로 신규 고객 자동 등록)</span>
+          <select class="ui-select" name="customer_id" id="resCustomerSelect">
+            <option value="">— 신규 고객 직접 입력 —</option>
           </select>
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Stage</span>
-          <select class="ui-select" name="stage" id="dealStageSelect"></select>
+          <span class="ui-field__label">고객 이름 *</span>
+          <input class="ui-input" type="text" name="customer_name" required placeholder="예: 김지민" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Value (USD)</span>
-          <input class="ui-input" type="number" name="value" min="0" step="100" value="0" />
+          <span class="ui-field__label">연락처</span>
+          <input class="ui-input" type="tel" name="customer_phone" placeholder="010-1234-5678" />
+        </label>
+        <label class="ui-field span-2">
+          <span class="ui-field__label">예약 서비스 / 항목 *</span>
+          <input class="ui-input" type="text" name="service_name" required placeholder="예: 1:1 맞춤 컨설팅 (60분)" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Probability (%)</span>
-          <input class="ui-input" type="number" name="probability" min="0" max="100" placeholder="Auto by stage" />
+          <span class="ui-field__label">예약 날짜 *</span>
+          <input class="ui-input" type="date" name="reservation_date" required />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Company / Fund</span>
-          <input class="ui-input" type="text" name="company" placeholder="Company or VC name" />
+          <span class="ui-field__label">예약 시간 *</span>
+          <input class="ui-input" type="time" name="reservation_time" required value="10:00" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Primary Contact</span>
-          <select class="ui-select" name="contact_id" id="dealContactSelect">
-            <option value="">— None —</option>
+          <span class="ui-field__label">소요 시간 (분)</span>
+          <input class="ui-input" type="number" name="duration_min" min="10" step="10" value="60" />
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">금액 (원)</span>
+          <input class="ui-input" type="number" name="price" min="0" step="1000" value="0" />
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">예약 상태</span>
+          <select class="ui-select" name="status">
+            <option value="confirmed">예약 확정</option>
+            <option value="pending">예약 대기</option>
+            <option value="completed">방문 완료</option>
+            <option value="cancelled">예약 취소</option>
+            <option value="noshow">노쇼</option>
           </select>
         </label>
-        <label class="ui-field span-2">
-          <span class="ui-field__label">Next Action</span>
-          <input class="ui-input" type="text" name="next_action" placeholder="e.g. Send revised annual proposal" />
-        </label>
         <label class="ui-field">
-          <span class="ui-field__label">Follow-up Date</span>
-          <input class="ui-input" type="date" name="next_action_date" />
-        </label>
-        <label class="ui-field">
-          <span class="ui-field__label">Owner</span>
-          <input class="ui-input" type="text" name="owner" value="Founder" />
+          <span class="ui-field__label">담당자</span>
+          <input class="ui-input" type="text" name="staff" placeholder="예: 대표" />
         </label>
         <label class="ui-field span-2">
-          <span class="ui-field__label">Notes</span>
-          <textarea class="ui-textarea" name="notes" rows="3" placeholder="Context, blockers, key requirements..."></textarea>
+          <span class="ui-field__label">예약 메모</span>
+          <textarea class="ui-textarea" name="memo" rows="2" placeholder="요청사항, 사전 준비물 등..."></textarea>
         </label>
         <div class="ui-modal__footer span-2">
-          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="dealModal">Cancel</button>
-          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">Save Deal</button>
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="reservationModal">취소</button>
+          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">예약 저장</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Contact Create/Edit Modal -->
-  <div class="ui-backdrop ui-backdrop--center hidden" id="contactModal">
-    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+  <!-- 고객 등록/수정 모달 -->
+  <div class="ui-backdrop ui-backdrop--center hidden" id="customerModal">
+    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
       <div class="ui-modal__header">
-        <h2 class="ui-modal__title" id="contactModalTitle">New Contact</h2>
-        <button class="ui-icon-btn" data-close-modal="contactModal" type="button" aria-label="Close">✕</button>
+        <h2 class="ui-modal__title" id="customerModalTitle">새 고객 등록</h2>
+        <button class="ui-icon-btn" data-close-modal="customerModal" type="button" aria-label="닫기">✕</button>
       </div>
-      <form id="contactForm" class="form-grid">
+      <form id="customerForm" class="form-grid">
         <input type="hidden" name="id" />
         <label class="ui-field">
-          <span class="ui-field__label">Name *</span>
-          <input class="ui-input" type="text" name="name" required placeholder="Full name" />
+          <span class="ui-field__label">고객 이름 *</span>
+          <input class="ui-input" type="text" name="name" required placeholder="홍길동" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Email</span>
-          <input class="ui-input" type="email" name="email" placeholder="name@company.com" />
+          <span class="ui-field__label">연락처</span>
+          <input class="ui-input" type="tel" name="phone" placeholder="010-0000-0000" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Company / Fund</span>
-          <input class="ui-input" type="text" name="company" placeholder="Organization" />
+          <span class="ui-field__label">이메일</span>
+          <input class="ui-input" type="email" name="email" placeholder="name@example.kr" />
         </label>
         <label class="ui-field">
-          <span class="ui-field__label">Role / Title</span>
-          <input class="ui-input" type="text" name="role" placeholder="CTO, Partner, etc." />
-        </label>
-        <label class="ui-field">
-          <span class="ui-field__label">Category</span>
-          <select class="ui-select" name="category">
-            <option value="customer">Customer</option>
-            <option value="investor">Investor</option>
-            <option value="partner">Partner</option>
-            <option value="advisor">Advisor</option>
+          <span class="ui-field__label">고객 등급</span>
+          <select class="ui-select" name="grade">
+            <option value="new">신규</option>
+            <option value="regular">단골</option>
+            <option value="vip">VIP</option>
+            <option value="inactive">휴면</option>
           </select>
         </label>
-        <label class="ui-field">
-          <span class="ui-field__label">Tags (comma-separated)</span>
-          <input class="ui-input" type="text" name="tags" placeholder="seed, design-partner" />
+        <label class="ui-field span-2">
+          <span class="ui-field__label">태그 (쉼표로 구분)</span>
+          <input class="ui-input" type="text" name="tags" placeholder="예: 오전선호, 정기권, 소개방문" />
         </label>
         <label class="ui-field span-2">
-          <span class="ui-field__label">Notes</span>
-          <textarea class="ui-textarea" name="notes" rows="3" placeholder="Intro source, preferences, context..."></textarea>
+          <span class="ui-field__label">고객 메모</span>
+          <textarea class="ui-textarea" name="memo" rows="3" placeholder="선호 시간대, 주의사항, 특이사항 등..."></textarea>
         </label>
         <div class="ui-modal__footer span-2">
-          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="contactModal">Cancel</button>
-          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">Save Contact</button>
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="customerModal">취소</button>
+          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">고객 저장</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Deal Detail Side Drawer -->
-  <div class="ui-backdrop ui-backdrop--right hidden" id="dealDrawer"></div>
+  <!-- 상세 사이드 드로어 (예약 / 고객 공용) -->
+  <div class="ui-backdrop ui-backdrop--right hidden" id="detailDrawer"></div>
 
   <script type="module" src="/app.js"></script>
 </body>

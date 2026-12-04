@@ -9,30 +9,27 @@ export function Badge({ label, tone = 'brand', className = '' } = {}) {
   return el('span', { className: cn('ui-badge', `ui-badge--${tone}`, className) }, label);
 }
 
-export function CategoryBadge(category) {
-  const toneMap = {
-    customer: 'brand',
-    investor: 'purple',
-    partner: 'green',
-    advisor: 'yellow',
-  };
-  const label = category ? category.charAt(0).toUpperCase() + category.slice(1) : 'General';
-  return Badge({ label, tone: toneMap[category] || 'grey' });
+const STATUS_MAP = {
+  pending: { label: '예약 대기', tone: 'yellow' },
+  confirmed: { label: '예약 확정', tone: 'brand' },
+  completed: { label: '방문 완료', tone: 'green' },
+  cancelled: { label: '예약 취소', tone: 'grey' },
+  noshow: { label: '노쇼', tone: 'red' },
+};
+
+const GRADE_MAP = {
+  new: { label: '신규', tone: 'blue' },
+  regular: { label: '단골', tone: 'green' },
+  vip: { label: 'VIP', tone: 'brand' },
+  inactive: { label: '휴면', tone: 'grey' },
+};
+
+export function StatusBadge(status) {
+  const info = STATUS_MAP[status] || { label: status || '기타', tone: 'grey' };
+  return Badge({ label: info.label, tone: info.tone });
 }
 
-export function DueBadge(dateStr, { closed = false } = {}) {
-  if (!dateStr) return null;
-  const today = new Date().toISOString().slice(0, 10);
-  let tone = 'grey';
-  let prefix = 'Due';
-  if (!closed) {
-    if (dateStr < today) {
-      tone = 'red';
-      prefix = 'Overdue';
-    } else if (dateStr === today) {
-      tone = 'yellow';
-      prefix = 'Today';
-    }
-  }
-  return Badge({ label: `${prefix} · ${dateStr}`, tone });
+export function GradeBadge(grade) {
+  const info = GRADE_MAP[grade] || { label: grade || '신규', tone: 'blue' };
+  return Badge({ label: info.label, tone: info.tone });
 }

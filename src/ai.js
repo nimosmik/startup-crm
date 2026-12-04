@@ -1,194 +1,75 @@
 /**
- * Smart Note Parser & Optional Claude API Assistant.
+ * Korean Reservation Reminder & Customer Follow-up Message Generator.
  *
- * Works 100% offline using fast deterministic heuristics by default.
- * When ANTHROPIC_API_KEY is set, enhances deal summaries and follow-up
- * email drafting via the Claude Messages API.
+ * Works 100% offline with clean Korean templates by default.
+ * Optionally uses Claude Messages API when ANTHROPIC_API_KEY is configured.
  */
 
-const INVESTOR_KEYWORDS = [
-  'vc',
-  'venture',
-  'seed',
-  'pre-seed',
-  'series a',
-  'term sheet',
-  'diligence',
-  'data room',
-  'investor',
-  'angel',
-  'fundraising',
-  'check size',
-  'valuation',
-  'safe',
-  'pitch',
-  '투자',
-  '라운드',
-  '시드',
-  '밸류',
-];
+const STATUS_INTRO = {
+  pending: '예약 접수가 완료되어 안내드립니다.',
+  confirmed: '예약이 확정되어 일정 안내드립니다.',
+  completed: '오늘 방문해 주셔서 감사합니다.',
+  cancelled: '요청하신 예약 취소가 정상 처리되었습니다.',
+  noshow: '예약 시간에 방문이 확인되지 않아 안내드립니다.',
+};
 
-export function parseMeetingNoteOffline(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) {
-    return {
-      mode: 'offline',
-      pipeline: 'sales',
-      stage: 'lead',
-      value: 0,
-      currency: 'USD',
-      emails: [],
-      nextAction: '',
-      nextActionDate: '',
-      summary: '',
-    };
+export function buildReservationMessageOffline(reservation) {
+  const name = reservation.customer_name || '고객';
+  const date = reservation.reservation_date || '';
+  const time = reservation.reservation_time || '';
+  const service = reservation.service_name || '예약 서비스';
+  const status = reservation.status || 'confirmed';
+  const intro = STATUS_INTRO[status] || STATUS_INTRO.confirmed;
+
+  const lines = [
+    `안녕하세요, ${name}님! ${intro}`,
+    '',
+    `• 예약 항목: ${service}`,
+    `• 예약 일시: ${date} ${time}`,
+  ];
+
+  if (reservation.staff) {
+    lines.push(`• 담당자: ${reservation.staff}`);
+  }
+  if (reservation.price > 0) {
+    lines.push(`• 예상 금액: ${Number(reservation.price).toLocaleString('ko-KR')}원`);
   }
 
-  const lower = text.toLowerCase();
-  const isInvestor = INVESTOR_KEYWORDS.some((kw) => lower.includes(kw));
-  const pipeline = isInvestor ? 'fundraising' : 'sales';
-
-  // Detect stage heuristics
-  let stage = isInvestor ? 'intro' : 'lead';
-  if (isInvestor) {
-    if (lower.includes('term sheet')) stage = 'termsheet';
-    else if (lower.includes('diligence') || lower.includes('data room')) stage = 'diligence';
-    else if (lower.includes('pitch') || lower.includes('partner meeting')) stage = 'pitch';
-    else if (lower.includes('pass')) stage = 'passed';
+  lines.push('');
+  if (status === 'pending') {
+    lines.push('확인 후 최종 확정 안내를 드리겠습니다. 변경이 필요하시면 편하게 답장해 주세요!');
+  } else if (status === 'confirmed') {
+    lines.push('일정 변경이나 문의사항이 있으시면 언제든 연락 부탁드립니다. 곧 뵙겠습니다!');
+  } else if (status === 'completed') {
+    lines.push('이용 중 불편하신 점이나 다음 예약 문의가 있으시면 편하게 말씀해 주세요.');
   } else {
-    if (lower.includes('redline') || lower.includes('contract') || lower.includes('procurement') || lower.includes('negotiat')) {
-      stage = 'negotiation';
-    } else if (lower.includes('proposal') || lower.includes('quote') || lower.includes('pricing')) {
-      stage = 'proposal';
-    } else if (lower.includes('demo') || lower.includes('trial') || lower.includes('qualified')) {
-      stage = 'qualified';
-    }
+    lines.push('다시 예약을 원하실 때 언제든 편하게 연락 주세요.');
   }
-
-  // Extract email addresses
-  const emails = Array.from(
-    new Set(text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [])
-  );
-
-  // Extract monetary value ($25k, $1.5M, $18,000, 50000 USD)
-  let value = 0;
-  let currency = 'USD';
-  const moneyMatch = text.match(/\$\s?(\d+(?:[.,]\d+)?)\s*([kKmMbB])?/);
-  if (moneyMatch) {
-    const rawNum = Number(moneyMatch[1].replace(/,/g, ''));
-    const unit = (moneyMatch[2] || '').toLowerCase();
-    if (Number.isFinite(rawNum)) {
-      if (unit === 'k') value = Math.round(rawNum * 1_000);
-      else if (unit === 'm') value = Math.round(rawNum * 1_000_000);
-      else if (unit === 'b') value = Math.round(rawNum * 1_000_000_000);
-      else value = Math.round(rawNum);
-    }
-  }
-
-  // Extract ISO date YYYY-MM-DD or relative hint ("tomorrow", "next week")
-  let nextActionDate = '';
-  const isoDate = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-  if (isoDate) {
-    nextActionDate = isoDate[1];
-  } else if (/\btomorrow\b|내일/i.test(text)) {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    nextActionDate = d.toISOString().slice(0, 10);
-  } else if (/\bnext week\b|다음\s*주/i.test(text)) {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    nextActionDate = d.toISOString().slice(0, 10);
-  }
-
-  // Extract next action sentence
-  const sentences = text
-    .split(/(?<=[.!?\n])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const actionSentence =
-    sentences.find((s) =>
-      /\b(follow up|send|share|schedule|next step|todo|action|review|finalize|intro|보내|공유|팔로업|미팅)\b/i.test(s)
-    ) || sentences[sentences.length - 1] || '';
 
   return {
     mode: 'offline',
-    pipeline,
-    stage,
-    value,
-    currency,
-    emails,
-    nextAction: actionSentence.slice(0, 180),
-    nextActionDate,
-    summary: sentences.slice(0, 2).join(' ').slice(0, 240),
+    message: lines.join('\n'),
   };
 }
 
-export function buildFollowupDraftOffline(deal) {
-  const contactName = deal.contact_name || 'there';
-  const company = deal.company ? ` at ${deal.company}` : '';
-  const nextStep = deal.next_action || 'align on next steps for our conversation';
-  const isFundraising = deal.pipeline === 'fundraising';
-
-  const subject = isFundraising
-    ? `Follow-up: ${deal.title} — Next Steps & Materials`
-    : `Following up on ${deal.title}`;
-
-  const body = isFundraising
-    ? [
-        `Hi ${contactName},`,
-        '',
-        `Thanks again for taking the time to connect about our round and what we are building.`,
-        `As a quick follow-up, I wanted to ${nextStep.charAt(0).toLowerCase() + nextStep.slice(1)}.`,
-        '',
-        `Please let me know if any additional metrics, product context, or customer references would be helpful as your team reviews.`,
-        '',
-        `Best,`,
-        `${deal.owner || 'Founder'}`,
-      ].join('\n')
-    : [
-        `Hi ${contactName},`,
-        '',
-        `Great speaking with you${company} about ${deal.title}.`,
-        `Following up on our discussion — next up on our side: ${nextStep}.`,
-        '',
-        `Let me know if you have any questions or if a quick 15-minute sync this week works well.`,
-        '',
-        `Best,`,
-        `${deal.owner || 'Founder'}`,
-      ].join('\n');
-
-  return {
-    mode: 'offline',
-    subject,
-    body,
-  };
-}
-
-export async function draftFollowupWithClaude(deal, activities = []) {
+export async function generateReservationMessage(reservation) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return buildFollowupDraftOffline(deal);
+    return buildReservationMessageOffline(reservation);
   }
 
   const model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514';
-  const recentActivityText = activities
-    .slice(0, 5)
-    .map((a) => `- [${a.type}] ${a.summary}${a.details ? `: ${a.details}` : ''}`)
-    .join('\n');
-
   const prompt = [
-    'You are helping an early-stage startup founder write a concise, natural, high-signal follow-up email.',
-    'Return valid JSON with exactly two string keys: "subject" and "body".',
+    '한국 소규모 스타트업/매장 운영자를 위해 고객에게 보낼 친절하고 깔끔한 카카오톡/문자 안내 문구를 작성해 주세요.',
+    '불필요한 서론 없이 바로 복사해서 보낼 수 있는 한국어 메시지만 출력하세요.',
     '',
-    `Pipeline: ${deal.pipeline}`,
-    `Stage: ${deal.stage}`,
-    `Deal Title: ${deal.title}`,
-    `Company: ${deal.company || 'N/A'}`,
-    `Contact: ${deal.contact_name || 'N/A'}`,
-    `Value: ${deal.currency} ${deal.value}`,
-    `Next Action: ${deal.next_action || 'N/A'}`,
-    `Notes: ${deal.notes || 'N/A'}`,
-    `Recent Activities:\n${recentActivityText || 'None'}`,
+    `고객명: ${reservation.customer_name}`,
+    `예약 항목: ${reservation.service_name}`,
+    `예약 일시: ${reservation.reservation_date} ${reservation.reservation_time}`,
+    `상태: ${reservation.status}`,
+    `담당자: ${reservation.staff || '미지정'}`,
+    `금액: ${reservation.price || 0}원`,
+    `메모: ${reservation.memo || '없음'}`,
   ].join('\n');
 
   try {
@@ -201,38 +82,20 @@ export async function draftFollowupWithClaude(deal, activities = []) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: 500,
+        max_tokens: 400,
         messages: [{ role: 'user', content: prompt }],
       }),
     });
 
     if (!res.ok) {
-      return {
-        ...buildFollowupDraftOffline(deal),
-        fallbackReason: `Claude API returned HTTP ${res.status}`,
-      };
+      return buildReservationMessageOffline(reservation);
     }
 
     const data = await res.json();
-    const raw = data?.content?.[0]?.text || '';
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return buildFollowupDraftOffline(deal);
-    }
-    const parsed = JSON.parse(jsonMatch[0]);
-    if (!parsed.subject || !parsed.body) {
-      return buildFollowupDraftOffline(deal);
-    }
-    return {
-      mode: 'claude',
-      model,
-      subject: String(parsed.subject),
-      body: String(parsed.body),
-    };
-  } catch (err) {
-    return {
-      ...buildFollowupDraftOffline(deal),
-      fallbackReason: err.message,
-    };
+    const message = String(data?.content?.[0]?.text || '').trim();
+    if (!message) return buildReservationMessageOffline(reservation);
+    return { mode: 'claude', model, message };
+  } catch {
+    return buildReservationMessageOffline(reservation);
   }
 }

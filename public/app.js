@@ -1,65 +1,76 @@
-import { formatMoney, mount } from './design-system/dom.js';
+import { formatKrw, getTodayStr, mount } from './design-system/dom.js';
 import { Badge, StatCard, showToast } from './design-system/components/index.js';
 import { api } from './features/api.js';
-import { createTranslator } from './features/i18n.js';
-import { KanbanBoard } from './features/kanban/KanbanBoard.js';
-import { ContactsView } from './features/contacts/ContactsView.js';
-import { SmartParserView } from './features/parser/SmartParserView.js';
-import { ActivityFeedView } from './features/activities/ActivityFeedView.js';
-import { renderDealDrawer } from './features/deals/DealDrawer.js';
+import { ReservationsView } from './features/reservations/ReservationsView.js';
+import { renderReservationDrawer } from './features/reservations/ReservationDrawer.js';
+import { CustomersView } from './features/customers/CustomersView.js';
+import { renderCustomerDrawer } from './features/customers/CustomerDrawer.js';
 import { DesignSystemView } from './features/showcase/DesignSystemView.js';
 
+const VIEW_META = {
+  reservations: {
+    title: '예약 관리',
+    subtitle: '오늘 예약과 이번 주 일정을 한눈에 확인하고 상태를 빠르게 변경하세요.',
+  },
+  customers: {
+    title: '고객 관리',
+    subtitle: '고객 연락처, 등급, 누적 방문 기록과 상담 메모를 깔끔하게 관리합니다.',
+  },
+  uikit: {
+    title: 'Seed UI — 디자인 시스템',
+    subtitle: 'startup-crm을 구성하는 웜 코랄 오렌지 토큰과 제로 의존성 UI 컴포넌트입니다.',
+  },
+};
+
 const state = {
-  view: 'sales',
-  lang: localStorage.getItem('crm_lang') || 'en',
+  view: 'reservations',
   theme: localStorage.getItem('crm_theme') || 'light',
   search: '',
-  contactCategory: '',
-  pipelines: {},
+  resRange: 'upcoming',
+  resStatus: '',
+  resDate: '',
+  customerGrade: '',
   dashboard: null,
-  deals: [],
-  contacts: [],
-  activities: [],
-  parsedNote: null,
+  reservations: [],
+  customers: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
-const t = createTranslator(() => state.lang);
 
 function applyShellMeta() {
   document.documentElement.dataset.theme = state.theme;
-  document.querySelectorAll('[data-i18n]').forEach((node) => {
-    node.textContent = t(node.dataset.i18n);
-  });
-  $('#pageTitle').textContent = t(`title_${state.view}`);
-  $('#pageSubtitle').textContent = t(`sub_${state.view}`);
-  const csvHref =
-    state.view === 'sales' || state.view === 'fundraising'
-      ? `/api/export/csv?pipeline=${state.view}`
-      : '/api/export/csv';
-  $('#exportCsvLink').setAttribute('href', csvHref);
+  $('#themeToggleBtn').textContent = state.theme === 'dark' ? '라이트 모드' : '다크 모드';
+  const meta = VIEW_META[state.view] || VIEW_META.reservations;
+  $('#pageTitle').textContent = meta.title;
+  $('#pageSubtitle').textContent = meta.subtitle;
 }
 
 async function refreshAll() {
-  const [health, pipeData, dash, dealsData, contactsData, actsData] = await Promise.all([
+  const resParams = new URLSearchParams();
+  if (state.search) resParams.set('q', state.search);
+  if (state.resStatus) resParams.set('status', state.resStatus);
+  if (state.resDate) resParams.set('date', state.resDate);
+  else if (state.resRange) resParams.set('range', state.resRange);
+
+  const custParams = new URLSearchParams();
+  if (state.search) custParams.set('q', state.search);
+  if (state.customerGrade) custParams.set('grade', state.customerGrade);
+
+  const [health, dash, resData, custData] = await Promise.all([
     api('/api/health'),
-    api('/api/pipelines'),
     api('/api/dashboard'),
-    api(`/api/deals?q=${encodeURIComponent(state.search)}`),
-    api(`/api/contacts?q=${encodeURIComponent(state.search)}&category=${encodeURIComponent(state.contactCategory)}`),
-    api('/api/activities'),
+    api(`/api/reservations?${resParams.toString()}`),
+    api(`/api/customers?${custParams.toString()}`),
   ]);
 
-  state.pipelines = pipeData.pipelines;
   state.dashboard = dash;
-  state.deals = dealsData.deals;
-  state.contacts = contactsData.contacts;
-  state.activities = actsData.activities;
+  state.reservations = resData.reservations;
+  state.customers = custData.customers;
 
   mount(
     $('#aiStatusSlot'),
     Badge({
-      label: health.aiEnabled ? 'Claude AI Connected' : 'Offline Smart Mode',
+      label: health.aiEnabled ? 'Claude 문자 생성 연동됨' : '로컬 오프라인 모드',
       tone: health.aiEnabled ? 'green' : 'grey',
     })
   );
@@ -76,30 +87,29 @@ function renderKpis() {
   }
   kpiGrid.classList.remove('hidden');
   const d = state.dashboard;
-  const activePipe = state.view === 'fundraising' ? d.fundraising : d.sales;
 
   mount(
     kpiGrid,
     StatCard({
-      label: t('kpi_pipeline'),
-      value: formatMoney(activePipe.totalPipeline),
-      sub: `${activePipe.openDeals} open deals`,
+      label: '오늘 예약',
+      value: `${d.todayCount}건`,
+      sub: `확정·완료 ${d.todayConfirmed}건`,
     }),
     StatCard({
-      label: t('kpi_weighted'),
-      value: formatMoney(activePipe.weightedForecast),
-      sub: `Closed: ${formatMoney(activePipe.closedValue)}`,
+      label: '이번 주 예정',
+      value: `${d.weekUpcoming}건`,
+      sub: d.pendingCount > 0 ? `확정 대기 ${d.pendingCount}건` : '대기 중인 예약 없음',
+      tone: d.pendingCount > 0 ? 'danger' : 'default',
     }),
     StatCard({
-      label: t('kpi_overdue'),
-      value: String(d.overdueCount),
-      sub: `Due today: ${d.dueTodayCount}`,
-      tone: d.overdueCount > 0 ? 'danger' : 'default',
+      label: '확정·완료 매출',
+      value: formatKrw(d.expectedRevenue),
+      sub: '전체 확정 + 방문 완료 합계',
     }),
     StatCard({
-      label: t('kpi_contacts'),
-      value: String(d.contactsCount),
-      sub: 'Sales + Investor network',
+      label: '등록 고객',
+      value: `${d.totalCustomers}명`,
+      sub: `단골·VIP ${d.vipCount}명`,
     })
   );
 }
@@ -108,92 +118,59 @@ function renderView() {
   applyShellMeta();
   const root = $('#contentArea');
 
-  if (state.view === 'sales' || state.view === 'fundraising') {
-    const pipelineDeals = state.deals.filter((d) => d.pipeline === state.view);
+  if (state.view === 'reservations') {
     mount(
       root,
-      KanbanBoard({
-        pipeline: state.pipelines[state.view],
-        deals: pipelineDeals,
-        onOpenDeal: openDealDrawer,
-        onMoveStage: async (dealId, stage) => {
-          try {
-            await api(`/api/deals/${dealId}`, { method: 'PATCH', body: JSON.stringify({ stage }) });
-            showToast(`Moved deal to ${stage}`);
-            await refreshAll();
-          } catch (err) {
-            showToast(err.message);
-          }
-        },
-      })
-    );
-    return;
-  }
-
-  if (state.view === 'contacts') {
-    mount(
-      root,
-      ContactsView({
-        contacts: state.contacts,
-        category: state.contactCategory,
-        onCategoryChange: (cat) => {
-          state.contactCategory = cat;
+      ReservationsView({
+        reservations: state.reservations,
+        range: state.resRange,
+        status: state.resStatus,
+        dateFilter: state.resDate,
+        onRangeChange: (val) => {
+          state.resRange = val;
           refreshAll();
         },
-        onNewContact: () => openContactModal(),
-        onEditContact: (contact) => openContactModal(contact),
-        onDeleteContact: async (id) => {
-          await api(`/api/contacts/${id}`, { method: 'DELETE' });
-          showToast('Contact deleted');
+        onStatusChange: (val) => {
+          state.resStatus = val;
           refreshAll();
         },
-      })
-    );
-    return;
-  }
-
-  if (state.view === 'parser') {
-    mount(
-      root,
-      SmartParserView({
-        parsedNote: state.parsedNote,
-        onParse: async (text) => {
-          const { parsed } = await api('/api/ai/parse-note', {
-            method: 'POST',
-            body: JSON.stringify({ text }),
+        onDateChange: (val) => {
+          state.resDate = val;
+          refreshAll();
+        },
+        onNewReservation: () => openReservationModal(),
+        onOpenReservation: openReservationDrawer,
+        onQuickStatus: async (id, nextStatus) => {
+          await api(`/api/reservations/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: nextStatus }),
           });
-          state.parsedNote = { ...parsed, rawText: text };
-          renderView();
-        },
-        onCreateDealFromParsed: (parsed) => {
-          openDealModal({
-            title: parsed.summary.slice(0, 60) || 'New Deal from Note',
-            pipeline: parsed.pipeline,
-            stage: parsed.stage,
-            value: parsed.value,
-            next_action: parsed.nextAction,
-            next_action_date: parsed.nextActionDate,
-            notes: parsed.rawText,
-          });
+          showToast(nextStatus === 'confirmed' ? '예약을 확정했습니다' : '방문 완료 처리했습니다');
+          refreshAll();
         },
       })
     );
     return;
   }
 
-  if (state.view === 'activities') {
+  if (state.view === 'customers') {
     mount(
       root,
-      ActivityFeedView({
-        activities: state.activities,
-        onToggle: async (id) => {
-          await api(`/api/activities/${id}/toggle`, { method: 'POST' });
+      CustomersView({
+        customers: state.customers,
+        grade: state.customerGrade,
+        onGradeChange: (val) => {
+          state.customerGrade = val;
           refreshAll();
         },
-        onDelete: async (id) => {
-          await api(`/api/activities/${id}`, { method: 'DELETE' });
-          refreshAll();
-        },
+        onNewCustomer: () => openCustomerModal(),
+        onOpenCustomer: openCustomerDrawer,
+        onQuickReserve: (customer) =>
+          openReservationModal({
+            customer_id: customer.id,
+            customer_name: customer.name,
+            customer_phone: customer.phone,
+          }),
       })
     );
     return;
@@ -204,104 +181,128 @@ function renderView() {
   }
 }
 
-function populateStageOptions(pipelineKey, selectedStage) {
-  const select = $('#dealStageSelect');
-  const pipe = state.pipelines[pipelineKey] || state.pipelines.sales;
-  if (!pipe) return;
+function populateCustomerSelect(selectedId) {
+  const select = $('#resCustomerSelect');
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = '— 신규 고객 직접 입력 —';
   select.replaceChildren(
-    ...pipe.stages.map((s) => {
-      const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = `${s.label} (${s.probability}%)`;
-      opt.selected = s.id === selectedStage;
-      return opt;
-    })
-  );
-}
-
-function populateContactOptions(selectedId) {
-  const select = $('#dealContactSelect');
-  const emptyOpt = document.createElement('option');
-  emptyOpt.value = '';
-  emptyOpt.textContent = '— None —';
-  select.replaceChildren(
-    emptyOpt,
-    ...state.contacts.map((c) => {
+    blank,
+    ...state.customers.map((c) => {
       const opt = document.createElement('option');
       opt.value = String(c.id);
-      opt.textContent = c.company ? `${c.name} (${c.company})` : c.name;
+      opt.textContent = c.phone ? `${c.name} (${c.phone})` : c.name;
       opt.selected = String(c.id) === String(selectedId || '');
       return opt;
     })
   );
 }
 
-function openDealModal(deal = null) {
-  const form = $('#dealForm');
+function openReservationModal(reservation = null) {
+  const form = $('#reservationForm');
   form.reset();
-  const pipelineKey = deal?.pipeline || (state.view === 'fundraising' ? 'fundraising' : 'sales');
-  $('#dealModalTitle').textContent = deal?.id ? 'Edit Deal' : 'New Deal';
-  form.elements.id.value = deal?.id || '';
-  form.elements.title.value = deal?.title || '';
-  form.elements.pipeline.value = pipelineKey;
-  populateStageOptions(pipelineKey, deal?.stage);
-  populateContactOptions(deal?.contact_id);
-  form.elements.value.value = deal?.value ?? 0;
-  form.elements.probability.value = deal?.probability ?? '';
-  form.elements.company.value = deal?.company || '';
-  form.elements.next_action.value = deal?.next_action || '';
-  form.elements.next_action_date.value = deal?.next_action_date || '';
-  form.elements.owner.value = deal?.owner || 'Founder';
-  form.elements.notes.value = deal?.notes || '';
-  $('#dealModal').classList.remove('hidden');
+  $('#reservationModalTitle').textContent = reservation?.id ? '예약 수정' : '새 예약 등록';
+  populateCustomerSelect(reservation?.customer_id);
+  form.elements.id.value = reservation?.id || '';
+  form.elements.customer_name.value = reservation?.customer_name || '';
+  form.elements.customer_phone.value = reservation?.customer_phone || '';
+  form.elements.service_name.value = reservation?.service_name || '';
+  form.elements.reservation_date.value = reservation?.reservation_date || getTodayStr();
+  form.elements.reservation_time.value = reservation?.reservation_time || '10:00';
+  form.elements.duration_min.value = reservation?.duration_min ?? 60;
+  form.elements.price.value = reservation?.price ?? 0;
+  form.elements.status.value = reservation?.status || 'confirmed';
+  form.elements.staff.value = reservation?.staff || '';
+  form.elements.memo.value = reservation?.memo || '';
+  $('#reservationModal').classList.remove('hidden');
 }
 
-function openContactModal(contact = null) {
-  const form = $('#contactForm');
+function openCustomerModal(customer = null) {
+  const form = $('#customerForm');
   form.reset();
-  $('#contactModalTitle').textContent = contact?.id ? 'Edit Contact' : 'New Contact';
-  form.elements.id.value = contact?.id || '';
-  form.elements.name.value = contact?.name || '';
-  form.elements.email.value = contact?.email || '';
-  form.elements.company.value = contact?.company || '';
-  form.elements.role.value = contact?.role || '';
-  form.elements.category.value = contact?.category || 'customer';
-  form.elements.tags.value = contact?.tags || '';
-  form.elements.notes.value = contact?.notes || '';
-  $('#contactModal').classList.remove('hidden');
+  $('#customerModalTitle').textContent = customer?.id ? '고객 정보 수정' : '새 고객 등록';
+  form.elements.id.value = customer?.id || '';
+  form.elements.name.value = customer?.name || '';
+  form.elements.phone.value = customer?.phone || '';
+  form.elements.email.value = customer?.email || '';
+  form.elements.grade.value = customer?.grade || 'new';
+  form.elements.tags.value = customer?.tags || '';
+  form.elements.memo.value = customer?.memo || '';
+  $('#customerModal').classList.remove('hidden');
 }
 
-async function openDealDrawer(dealId) {
-  const { deal } = await api(`/api/deals/${dealId}`);
-  const backdropEl = $('#dealDrawer');
-  renderDealDrawer({
+async function openReservationDrawer(id) {
+  const { reservation } = await api(`/api/reservations/${id}`);
+  const backdropEl = $('#detailDrawer');
+  renderReservationDrawer({
     backdropEl,
-    deal,
+    reservation,
     onClose: () => backdropEl.classList.add('hidden'),
     onEdit: (target) => {
       backdropEl.classList.add('hidden');
-      openDealModal(target);
+      openReservationModal(target);
     },
-    onDelete: async (id) => {
-      await api(`/api/deals/${id}`, { method: 'DELETE' });
+    onDelete: async (resId) => {
+      await api(`/api/reservations/${resId}`, { method: 'DELETE' });
       backdropEl.classList.add('hidden');
-      showToast('Deal deleted');
+      showToast('예약을 삭제했습니다');
       refreshAll();
     },
-    onDraftFollowup: async (id) => {
-      const { draft } = await api(`/api/deals/${id}/draft-followup`, { method: 'POST' });
+    onChangeStatus: async (resId, nextStatus) => {
+      await api(`/api/reservations/${resId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      showToast('예약 상태를 변경했습니다');
+      await openReservationDrawer(resId);
+      await refreshAll();
+    },
+    onGenerateMessage: async (resId) => {
+      const { draft } = await api(`/api/reservations/${resId}/message`, { method: 'POST' });
       return draft;
     },
-    onAddActivity: async (payload) => {
-      await api('/api/activities', { method: 'POST', body: JSON.stringify(payload) });
-      showToast('Activity logged');
-      await openDealDrawer(deal.id);
-      await refreshAll();
+    onOpenCustomer: (customerId) => openCustomerDrawer(customerId),
+  });
+}
+
+async function openCustomerDrawer(id) {
+  const { customer } = await api(`/api/customers/${id}`);
+  const backdropEl = $('#detailDrawer');
+  renderCustomerDrawer({
+    backdropEl,
+    customer,
+    onClose: () => backdropEl.classList.add('hidden'),
+    onEdit: (target) => {
+      backdropEl.classList.add('hidden');
+      openCustomerModal(target);
     },
-    onToggleActivity: async (actId, parentDealId) => {
-      await api(`/api/activities/${actId}/toggle`, { method: 'POST' });
-      await openDealDrawer(parentDealId);
-      await refreshAll();
+    onDelete: async (custId) => {
+      await api(`/api/customers/${custId}`, { method: 'DELETE' });
+      backdropEl.classList.add('hidden');
+      showToast('고객을 삭제했습니다');
+      refreshAll();
+    },
+    onNewReservationForCustomer: (cust) => {
+      backdropEl.classList.add('hidden');
+      openReservationModal({
+        customer_id: cust.id,
+        customer_name: cust.name,
+        customer_phone: cust.phone,
+      });
+    },
+    onOpenReservation: (resId) => openReservationDrawer(resId),
+    onAddNote: async (custId, payload) => {
+      await api(`/api/customers/${custId}/notes`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      showToast('메모를 저장했습니다');
+      await openCustomerDrawer(custId);
+    },
+    onDeleteNote: async (noteId, custId) => {
+      await api(`/api/notes/${noteId}`, { method: 'DELETE' });
+      showToast('메모를 삭제했습니다');
+      await openCustomerDrawer(custId);
     },
   });
 }
@@ -317,15 +318,23 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
   });
 });
 
-$('#newDealBtn').addEventListener('click', () => openDealModal());
-$('#newContactBtn').addEventListener('click', () => openContactModal());
-$('#dealPipelineSelect').addEventListener('change', (e) => populateStageOptions(e.target.value));
+$('#newReservationBtn').addEventListener('click', () => openReservationModal());
+$('#newCustomerBtn').addEventListener('click', () => openCustomerModal());
+
+$('#resCustomerSelect').addEventListener('change', (e) => {
+  const selected = state.customers.find((c) => String(c.id) === e.target.value);
+  const form = $('#reservationForm');
+  if (selected) {
+    form.elements.customer_name.value = selected.name || '';
+    form.elements.customer_phone.value = selected.phone || '';
+  }
+});
 
 document.querySelectorAll('[data-close-modal]').forEach((btn) => {
   btn.addEventListener('click', () => $(`#${btn.dataset.closeModal}`).classList.add('hidden'));
 });
 
-['dealModal', 'contactModal', 'dealDrawer'].forEach((id) => {
+['reservationModal', 'customerModal', 'detailDrawer'].forEach((id) => {
   const elNode = $(`#${id}`);
   elNode.addEventListener('click', (e) => {
     if (e.target === elNode) elNode.classList.add('hidden');
@@ -334,11 +343,11 @@ document.querySelectorAll('[data-close-modal]').forEach((btn) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    ['dealModal', 'contactModal', 'dealDrawer'].forEach((id) => $(`#${id}`).classList.add('hidden'));
+    ['reservationModal', 'customerModal', 'detailDrawer'].forEach((id) => $(`#${id}`).classList.add('hidden'));
   }
 });
 
-$('#dealForm').addEventListener('submit', async (e) => {
+$('#reservationForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const id = fd.get('id');
@@ -346,20 +355,20 @@ $('#dealForm').addEventListener('submit', async (e) => {
   delete payload.id;
   try {
     if (id) {
-      await api(`/api/deals/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-      showToast('Deal updated');
+      await api(`/api/reservations/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      showToast('예약을 수정했습니다');
     } else {
-      await api('/api/deals', { method: 'POST', body: JSON.stringify(payload) });
-      showToast('Deal created');
+      await api('/api/reservations', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('새 예약을 등록했습니다');
     }
-    $('#dealModal').classList.add('hidden');
+    $('#reservationModal').classList.add('hidden');
     await refreshAll();
   } catch (err) {
     showToast(err.message);
   }
 });
 
-$('#contactForm').addEventListener('submit', async (e) => {
+$('#customerForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const id = fd.get('id');
@@ -367,13 +376,13 @@ $('#contactForm').addEventListener('submit', async (e) => {
   delete payload.id;
   try {
     if (id) {
-      await api(`/api/contacts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-      showToast('Contact updated');
+      await api(`/api/customers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      showToast('고객 정보를 수정했습니다');
     } else {
-      await api('/api/contacts', { method: 'POST', body: JSON.stringify(payload) });
-      showToast('Contact created');
+      await api('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('새 고객을 등록했습니다');
     }
-    $('#contactModal').classList.add('hidden');
+    $('#customerModal').classList.add('hidden');
     await refreshAll();
   } catch (err) {
     showToast(err.message);
@@ -387,13 +396,6 @@ $('#globalSearch').addEventListener('input', (e) => {
     state.search = e.target.value.trim();
     refreshAll();
   }, 180);
-});
-
-$('#langToggleBtn').addEventListener('click', () => {
-  state.lang = state.lang === 'en' ? 'ko' : 'en';
-  localStorage.setItem('crm_lang', state.lang);
-  renderKpis();
-  renderView();
 });
 
 $('#themeToggleBtn').addEventListener('click', () => {
