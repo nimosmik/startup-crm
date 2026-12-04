@@ -10,7 +10,7 @@ const TYPE_ICONS = {
 
 const TYPE_TONES = {
   call: 'green',
-  email: 'blue',
+  email: 'brand',
   meeting: 'purple',
   note: 'grey',
 };
@@ -30,7 +30,7 @@ export function ActivityFeedView({ activities, onToggle, onDelete }) {
 
   const list = el(
     'div',
-    { className: 'tds-list' },
+    { className: 'ui-list' },
     activities.map((a) => {
       const subParts = [a.deal_title, a.contact_name, a.due_date ? `Due ${a.due_date}` : '', a.details].filter(Boolean);
       return ListRow({
@@ -43,7 +43,7 @@ export function ActivityFeedView({ activities, onToggle, onDelete }) {
         right: [
           Button({
             label: a.completed ? 'Undo' : 'Done',
-            variant: a.completed ? 'ghost' : 'weak',
+            variant: a.completed ? 'ghost' : 'soft',
             size: 'sm',
             onClick: () => onToggle(a.id),
           }),

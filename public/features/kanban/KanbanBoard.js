@@ -24,7 +24,7 @@ function DealCard({ deal, onOpen }) {
       ]),
       el('div', { className: 'deal-card__row' }, [
         el('span', {}, deal.contact_name || 'Unassigned'),
-        Badge({ label: `${deal.probability}%`, tone: deal.probability >= 75 ? 'green' : 'blue' }),
+        Badge({ label: `${deal.probability}%`, tone: deal.probability >= 75 ? 'green' : 'brand' }),
       ]),
       deal.next_action ? el('div', { className: 'deal-card__next' }, `→ ${deal.next_action}`) : null,
       deal.next_action_date

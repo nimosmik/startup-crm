@@ -1,9 +1,9 @@
 import { cn, el } from '../dom.js';
 
 /**
- * Toss-style Button primitive.
+ * Seed UI Button primitive.
  * @param {object} props
- * @param {'primary'|'weak'|'secondary'|'ghost'|'danger'} [props.variant='primary']
+ * @param {'primary'|'soft'|'secondary'|'ghost'|'danger'} [props.variant='primary']
  * @param {'sm'|'md'|'lg'} [props.size='md']
  */
 export function Button({
@@ -21,7 +21,7 @@ export function Button({
     {
       type,
       disabled,
-      className: cn('tds-btn', `tds-btn--${variant}`, `tds-btn--${size}`, className),
+      className: cn('ui-btn', `ui-btn--${variant}`, `ui-btn--${size}`, className),
       onClick,
       dataset,
     },
@@ -35,7 +35,7 @@ export function IconButton({ label = '✕', ariaLabel = 'Action', onClick, class
     {
       type: 'button',
       'aria-label': ariaLabel,
-      className: cn('tds-icon-btn', className),
+      className: cn('ui-icon-btn', className),
       onClick,
     },
     label

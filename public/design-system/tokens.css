@@ -1,61 +1,67 @@
 /* ==========================================================================
-   Toss-Inspired Design System Tokens (TDS-style)
-   Semantic color roles, typography scale, spacing, radii, elevation, motion
+   Seed UI — Design System Tokens
+   Warm Coral Orange brand accent + Warm Stone neutral scale (Light & Dark)
    ========================================================================== */
 
 :root {
-  /* Brand & Semantic Colors (Light) */
-  --blue-50: #e8f3ff;
-  --blue-100: #c9e2ff;
-  --blue-500: #3182f6;
-  --blue-600: #1b64da;
-  --blue-700: #1957c2;
+  /* Brand Palette — Warm Coral Orange */
+  --coral-50: #fff4ed;
+  --coral-100: #ffe4d1;
+  --coral-200: #fec6a1;
+  --coral-500: #f97316;
+  --coral-600: #ea580c;
+  --coral-700: #c2410c;
 
-  --grey-50: #f9fafb;
-  --grey-100: #f2f4f6;
-  --grey-200: #e5e8eb;
-  --grey-300: #d1d6db;
-  --grey-400: #b0b8c1;
-  --grey-500: #8b95a1;
-  --grey-600: #6b7684;
-  --grey-700: #4e5968;
-  --grey-800: #333d4b;
-  --grey-900: #191f28;
+  /* Warm Stone Neutrals */
+  --stone-50: #faf9f7;
+  --stone-100: #f4f2ee;
+  --stone-200: #e7e4de;
+  --stone-300: #d6d2c9;
+  --stone-400: #a8a29e;
+  --stone-500: #78716c;
+  --stone-600: #57534e;
+  --stone-700: #44403c;
+  --stone-800: #292524;
+  --stone-900: #1c1917;
 
-  --red-50: #ffeeee;
-  --red-500: #f04452;
-  --red-600: #d9303e;
+  /* Semantic Accents */
+  --blue-50: #eff6ff;
+  --blue-600: #2563eb;
 
-  --green-50: #e7f9f0;
-  --green-600: #03b26c;
-  --green-700: #029359;
+  --red-50: #fef2f2;
+  --red-500: #dc2626;
+  --red-600: #b91c1c;
 
-  --yellow-50: #fff6e0;
-  --yellow-600: #d98200;
+  --green-50: #ecfdf5;
+  --green-600: #059669;
+  --green-700: #047857;
 
-  --purple-50: #f3ecff;
+  --yellow-50: #fffbeb;
+  --yellow-600: #d97706;
+
+  --purple-50: #f5f3ff;
   --purple-600: #7c3aed;
 
-  /* Adaptive Semantic Aliases */
-  --bg-canvas: var(--grey-100);
+  /* Adaptive Semantic Roles (Light) */
+  --bg-canvas: var(--stone-100);
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: var(--grey-50);
-  --bg-hover: var(--grey-100);
-  --bg-pressed: var(--grey-200);
+  --bg-subtle: var(--stone-50);
+  --bg-hover: var(--stone-100);
+  --bg-pressed: var(--stone-200);
 
-  --border-subtle: var(--grey-200);
-  --border-strong: var(--grey-300);
+  --border-subtle: var(--stone-200);
+  --border-strong: var(--stone-300);
 
-  --text-primary: var(--grey-900);
-  --text-secondary: var(--grey-700);
-  --text-tertiary: var(--grey-500);
+  --text-primary: var(--stone-900);
+  --text-secondary: var(--stone-600);
+  --text-tertiary: var(--stone-500);
   --text-inverse: #ffffff;
 
-  --accent: var(--blue-500);
-  --accent-hover: var(--blue-600);
-  --accent-weak: var(--blue-50);
-  --accent-weak-hover: var(--blue-100);
+  --accent: var(--coral-600);
+  --accent-hover: var(--coral-700);
+  --accent-weak: var(--coral-50);
+  --accent-weak-hover: var(--coral-100);
 
   /* Typography */
   --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont,
@@ -84,10 +90,10 @@
   --radius-full: 9999px;
 
   /* Elevation */
-  --shadow-xs: 0 1px 2px rgba(25, 31, 40, 0.04);
-  --shadow-sm: 0 2px 8px rgba(25, 31, 40, 0.06);
-  --shadow-md: 0 10px 30px rgba(25, 31, 40, 0.12);
-  --shadow-lg: 0 20px 50px rgba(25, 31, 40, 0.18);
+  --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-sm: 0 3px 10px rgba(28, 25, 23, 0.06);
+  --shadow-md: 0 10px 30px rgba(28, 25, 23, 0.12);
+  --shadow-lg: 0 20px 50px rgba(28, 25, 23, 0.18);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -96,32 +102,33 @@
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #101014;
-  --bg-surface: #17171c;
-  --bg-elevated: #202027;
-  --bg-subtle: #1c1c23;
-  --bg-hover: #25252f;
-  --bg-pressed: #2f2f3b;
+  --bg-canvas: #121110;
+  --bg-surface: #1b1917;
+  --bg-elevated: #23201d;
+  --bg-subtle: #1f1d1a;
+  --bg-hover: #292522;
+  --bg-pressed: #332e2a;
 
-  --border-subtle: #272732;
-  --border-strong: #373745;
+  --border-subtle: #2e2a26;
+  --border-strong: #403a35;
 
-  --text-primary: #f2f4f6;
-  --text-secondary: #b0b8c1;
-  --text-tertiary: #7e8794;
+  --text-primary: #fafaf9;
+  --text-secondary: #c7c2bc;
+  --text-tertiary: #8f8881;
 
-  --accent: #3182f6;
-  --accent-hover: #4593fc;
-  --accent-weak: rgba(49, 130, 246, 0.18);
-  --accent-weak-hover: rgba(49, 130, 246, 0.28);
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-weak: rgba(249, 115, 22, 0.18);
+  --accent-weak-hover: rgba(249, 115, 22, 0.28);
 
-  --red-50: rgba(240, 68, 82, 0.18);
-  --green-50: rgba(3, 178, 108, 0.18);
-  --yellow-50: rgba(217, 130, 0, 0.18);
-  --purple-50: rgba(124, 58, 237, 0.2);
+  --blue-50: rgba(37, 99, 235, 0.2);
+  --red-50: rgba(220, 38, 38, 0.2);
+  --green-50: rgba(5, 150, 105, 0.2);
+  --yellow-50: rgba(217, 119, 6, 0.2);
+  --purple-50: rgba(124, 58, 237, 0.22);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.36);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.68);
 }

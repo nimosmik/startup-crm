@@ -1,17 +1,17 @@
 import { cn, el } from '../dom.js';
 
 /**
- * Soft-tinted TDS-style Badge primitive.
+ * Seed UI Badge primitive.
  * @param {object} props
- * @param {'blue'|'green'|'red'|'yellow'|'purple'|'grey'} [props.tone='blue']
+ * @param {'brand'|'blue'|'green'|'red'|'yellow'|'purple'|'grey'} [props.tone='brand']
  */
-export function Badge({ label, tone = 'blue', className = '' } = {}) {
-  return el('span', { className: cn('tds-badge', `tds-badge--${tone}`, className) }, label);
+export function Badge({ label, tone = 'brand', className = '' } = {}) {
+  return el('span', { className: cn('ui-badge', `ui-badge--${tone}`, className) }, label);
 }
 
 export function CategoryBadge(category) {
   const toneMap = {
-    customer: 'blue',
+    customer: 'brand',
     investor: 'purple',
     partner: 'green',
     advisor: 'yellow',

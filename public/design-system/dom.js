@@ -1,5 +1,5 @@
 /**
- * Minimal zero-dependency DOM & formatting utilities for TDS-style components.
+ * Minimal zero-dependency DOM & formatting utilities for Seed UI components.
  */
 
 export function escapeHtml(str) {
@@ -33,7 +33,7 @@ export function initials(name) {
 
 /**
  * Create a DOM element declaratively:
- * el('button', { className: 'tds-btn', onClick: fn }, ['Save'])
+ * el('button', { className: 'ui-btn', onClick: fn }, ['Save'])
  */
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);

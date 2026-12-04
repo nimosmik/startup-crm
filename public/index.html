@@ -15,7 +15,7 @@
         <div class="brand-mark">S</div>
         <div>
           <div class="brand-name">startup-crm</div>
-          <div class="brand-sub">Toss-style Open CRM</div>
+          <div class="brand-sub">Seed UI · Open CRM</div>
         </div>
       </div>
 
@@ -42,22 +42,22 @@
           <span data-i18n="nav_activities">Activity Feed</span>
         </button>
 
-        <div class="nav-section-label" data-i18n="nav_system">Foundation</div>
+        <div class="nav-section-label" data-i18n="nav_system">Seed UI</div>
         <button class="nav-item" data-view="uikit" type="button">
-          <span>🧩</span>
-          <span data-i18n="nav_uikit">UI Kit (TDS)</span>
+          <span>🌱</span>
+          <span data-i18n="nav_uikit">Seed UI Kit</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div id="aiStatusSlot"></div>
         <div class="footer-grid">
-          <a class="tds-btn tds-btn--secondary tds-btn--sm" id="exportCsvLink" href="/api/export/csv">CSV</a>
-          <a class="tds-btn tds-btn--secondary tds-btn--sm" href="/api/export/json">JSON</a>
+          <a class="ui-btn ui-btn--secondary ui-btn--sm" id="exportCsvLink" href="/api/export/csv">CSV</a>
+          <a class="ui-btn ui-btn--secondary ui-btn--sm" href="/api/export/json">JSON</a>
         </div>
         <div class="footer-grid">
-          <button class="tds-btn tds-btn--ghost tds-btn--sm" id="langToggleBtn" type="button">KO / EN</button>
-          <button class="tds-btn tds-btn--ghost tds-btn--sm" id="themeToggleBtn" type="button">Theme</button>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="langToggleBtn" type="button">KO / EN</button>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="themeToggleBtn" type="button">Theme</button>
         </div>
       </div>
     </aside>
@@ -72,12 +72,12 @@
           <input
             type="search"
             id="globalSearch"
-            class="tds-input search-box"
+            class="ui-input search-box"
             placeholder="Search deals, companies, contacts..."
             aria-label="Search"
           />
-          <button class="tds-btn tds-btn--weak tds-btn--md" id="newContactBtn" type="button" data-i18n="btn_new_contact">+ Contact</button>
-          <button class="tds-btn tds-btn--primary tds-btn--md" id="newDealBtn" type="button" data-i18n="btn_new_deal">+ New Deal</button>
+          <button class="ui-btn ui-btn--soft ui-btn--md" id="newContactBtn" type="button" data-i18n="btn_new_contact">+ Contact</button>
+          <button class="ui-btn ui-btn--primary ui-btn--md" id="newDealBtn" type="button" data-i18n="btn_new_deal">+ New Deal</button>
         </div>
       </header>
 
@@ -87,123 +87,123 @@
   </div>
 
   <!-- Deal Create/Edit Modal -->
-  <div class="tds-backdrop tds-backdrop--center hidden" id="dealModal">
-    <div class="tds-modal" role="dialog" aria-modal="true" aria-labelledby="dealModalTitle">
-      <div class="tds-modal__header">
-        <h2 class="tds-modal__title" id="dealModalTitle">New Deal</h2>
-        <button class="tds-icon-btn" data-close-modal="dealModal" type="button" aria-label="Close">✕</button>
+  <div class="ui-backdrop ui-backdrop--center hidden" id="dealModal">
+    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="dealModalTitle">
+      <div class="ui-modal__header">
+        <h2 class="ui-modal__title" id="dealModalTitle">New Deal</h2>
+        <button class="ui-icon-btn" data-close-modal="dealModal" type="button" aria-label="Close">✕</button>
       </div>
       <form id="dealForm" class="form-grid">
         <input type="hidden" name="id" />
-        <label class="tds-field span-2">
-          <span class="tds-field__label">Title *</span>
-          <input class="tds-input" type="text" name="title" required placeholder="e.g. Acme Labs — Annual Team Plan" />
+        <label class="ui-field span-2">
+          <span class="ui-field__label">Title *</span>
+          <input class="ui-input" type="text" name="title" required placeholder="e.g. Acme Labs — Annual Team Plan" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Pipeline</span>
-          <select class="tds-select" name="pipeline" id="dealPipelineSelect">
+        <label class="ui-field">
+          <span class="ui-field__label">Pipeline</span>
+          <select class="ui-select" name="pipeline" id="dealPipelineSelect">
             <option value="sales">Sales Pipeline</option>
             <option value="fundraising">Investor IR</option>
           </select>
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Stage</span>
-          <select class="tds-select" name="stage" id="dealStageSelect"></select>
+        <label class="ui-field">
+          <span class="ui-field__label">Stage</span>
+          <select class="ui-select" name="stage" id="dealStageSelect"></select>
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Value (USD)</span>
-          <input class="tds-input" type="number" name="value" min="0" step="100" value="0" />
+        <label class="ui-field">
+          <span class="ui-field__label">Value (USD)</span>
+          <input class="ui-input" type="number" name="value" min="0" step="100" value="0" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Probability (%)</span>
-          <input class="tds-input" type="number" name="probability" min="0" max="100" placeholder="Auto by stage" />
+        <label class="ui-field">
+          <span class="ui-field__label">Probability (%)</span>
+          <input class="ui-input" type="number" name="probability" min="0" max="100" placeholder="Auto by stage" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Company / Fund</span>
-          <input class="tds-input" type="text" name="company" placeholder="Company or VC name" />
+        <label class="ui-field">
+          <span class="ui-field__label">Company / Fund</span>
+          <input class="ui-input" type="text" name="company" placeholder="Company or VC name" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Primary Contact</span>
-          <select class="tds-select" name="contact_id" id="dealContactSelect">
+        <label class="ui-field">
+          <span class="ui-field__label">Primary Contact</span>
+          <select class="ui-select" name="contact_id" id="dealContactSelect">
             <option value="">— None —</option>
           </select>
         </label>
-        <label class="tds-field span-2">
-          <span class="tds-field__label">Next Action</span>
-          <input class="tds-input" type="text" name="next_action" placeholder="e.g. Send revised annual proposal" />
+        <label class="ui-field span-2">
+          <span class="ui-field__label">Next Action</span>
+          <input class="ui-input" type="text" name="next_action" placeholder="e.g. Send revised annual proposal" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Follow-up Date</span>
-          <input class="tds-input" type="date" name="next_action_date" />
+        <label class="ui-field">
+          <span class="ui-field__label">Follow-up Date</span>
+          <input class="ui-input" type="date" name="next_action_date" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Owner</span>
-          <input class="tds-input" type="text" name="owner" value="Founder" />
+        <label class="ui-field">
+          <span class="ui-field__label">Owner</span>
+          <input class="ui-input" type="text" name="owner" value="Founder" />
         </label>
-        <label class="tds-field span-2">
-          <span class="tds-field__label">Notes</span>
-          <textarea class="tds-textarea" name="notes" rows="3" placeholder="Context, blockers, key requirements..."></textarea>
+        <label class="ui-field span-2">
+          <span class="ui-field__label">Notes</span>
+          <textarea class="ui-textarea" name="notes" rows="3" placeholder="Context, blockers, key requirements..."></textarea>
         </label>
-        <div class="tds-modal__footer span-2">
-          <button type="button" class="tds-btn tds-btn--ghost tds-btn--md" data-close-modal="dealModal">Cancel</button>
-          <button type="submit" class="tds-btn tds-btn--primary tds-btn--md">Save Deal</button>
+        <div class="ui-modal__footer span-2">
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="dealModal">Cancel</button>
+          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">Save Deal</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Contact Create/Edit Modal -->
-  <div class="tds-backdrop tds-backdrop--center hidden" id="contactModal">
-    <div class="tds-modal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
-      <div class="tds-modal__header">
-        <h2 class="tds-modal__title" id="contactModalTitle">New Contact</h2>
-        <button class="tds-icon-btn" data-close-modal="contactModal" type="button" aria-label="Close">✕</button>
+  <div class="ui-backdrop ui-backdrop--center hidden" id="contactModal">
+    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+      <div class="ui-modal__header">
+        <h2 class="ui-modal__title" id="contactModalTitle">New Contact</h2>
+        <button class="ui-icon-btn" data-close-modal="contactModal" type="button" aria-label="Close">✕</button>
       </div>
       <form id="contactForm" class="form-grid">
         <input type="hidden" name="id" />
-        <label class="tds-field">
-          <span class="tds-field__label">Name *</span>
-          <input class="tds-input" type="text" name="name" required placeholder="Full name" />
+        <label class="ui-field">
+          <span class="ui-field__label">Name *</span>
+          <input class="ui-input" type="text" name="name" required placeholder="Full name" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Email</span>
-          <input class="tds-input" type="email" name="email" placeholder="name@company.com" />
+        <label class="ui-field">
+          <span class="ui-field__label">Email</span>
+          <input class="ui-input" type="email" name="email" placeholder="name@company.com" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Company / Fund</span>
-          <input class="tds-input" type="text" name="company" placeholder="Organization" />
+        <label class="ui-field">
+          <span class="ui-field__label">Company / Fund</span>
+          <input class="ui-input" type="text" name="company" placeholder="Organization" />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Role / Title</span>
-          <input class="tds-input" type="text" name="role" placeholder="CTO, Partner, etc." />
+        <label class="ui-field">
+          <span class="ui-field__label">Role / Title</span>
+          <input class="ui-input" type="text" name="role" placeholder="CTO, Partner, etc." />
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Category</span>
-          <select class="tds-select" name="category">
+        <label class="ui-field">
+          <span class="ui-field__label">Category</span>
+          <select class="ui-select" name="category">
             <option value="customer">Customer</option>
             <option value="investor">Investor</option>
             <option value="partner">Partner</option>
             <option value="advisor">Advisor</option>
           </select>
         </label>
-        <label class="tds-field">
-          <span class="tds-field__label">Tags (comma-separated)</span>
-          <input class="tds-input" type="text" name="tags" placeholder="seed, design-partner" />
+        <label class="ui-field">
+          <span class="ui-field__label">Tags (comma-separated)</span>
+          <input class="ui-input" type="text" name="tags" placeholder="seed, design-partner" />
         </label>
-        <label class="tds-field span-2">
-          <span class="tds-field__label">Notes</span>
-          <textarea class="tds-textarea" name="notes" rows="3" placeholder="Intro source, preferences, context..."></textarea>
+        <label class="ui-field span-2">
+          <span class="ui-field__label">Notes</span>
+          <textarea class="ui-textarea" name="notes" rows="3" placeholder="Intro source, preferences, context..."></textarea>
         </label>
-        <div class="tds-modal__footer span-2">
-          <button type="button" class="tds-btn tds-btn--ghost tds-btn--md" data-close-modal="contactModal">Cancel</button>
-          <button type="submit" class="tds-btn tds-btn--primary tds-btn--md">Save Contact</button>
+        <div class="ui-modal__footer span-2">
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--md" data-close-modal="contactModal">Cancel</button>
+          <button type="submit" class="ui-btn ui-btn--primary ui-btn--md">Save Contact</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Deal Detail Side Drawer -->
-  <div class="tds-backdrop tds-backdrop--right hidden" id="dealDrawer"></div>
+  <div class="ui-backdrop ui-backdrop--right hidden" id="dealDrawer"></div>
 
   <script type="module" src="/app.js"></script>
 </body>

@@ -17,7 +17,7 @@ const CATEGORY_OPTIONS = [
 ];
 
 const AVATAR_TONES = {
-  customer: 'blue',
+  customer: 'brand',
   investor: 'purple',
   partner: 'green',
   advisor: 'grey',
@@ -35,19 +35,19 @@ export function ContactsView({ contacts, category, onCategoryChange, onNewContac
   const body = contacts.length
     ? el(
         'div',
-        { className: 'tds-list' },
+        { className: 'ui-list' },
         contacts.map((c) => {
           const metaParts = [c.role, c.company, c.email, c.tags ? `#${c.tags}` : ''].filter(Boolean);
           return ListRow({
             avatarText: c.name,
-            avatarTone: AVATAR_TONES[c.category] || 'blue',
+            avatarTone: AVATAR_TONES[c.category] || 'brand',
             title: c.name,
             badge: CategoryBadge(c.category),
             subtitle: metaParts.join(' · ') || 'No additional details',
             right: [
               Button({
                 label: 'Edit',
-                variant: 'weak',
+                variant: 'soft',
                 size: 'sm',
                 onClick: () => onEditContact(c),
               }),

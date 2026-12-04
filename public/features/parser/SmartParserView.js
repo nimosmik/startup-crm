@@ -6,7 +6,7 @@ const SAMPLE_NOTE =
 
 export function SmartParserView({ parsedNote, onParse, onCreateDealFromParsed }) {
   const textarea = el('textarea', {
-    className: 'tds-textarea',
+    className: 'ui-textarea',
     style: { minHeight: '220px' },
     value: parsedNote?.rawText || SAMPLE_NOTE,
     placeholder: 'Paste rough notes from a customer call or investor pitch...',
@@ -30,7 +30,7 @@ export function SmartParserView({ parsedNote, onParse, onCreateDealFromParsed })
   const rightBody = parsedNote
     ? el('div', {}, [
         el('div', { className: 'meta-grid' }, [
-          metaBox('Pipeline', Badge({ label: parsedNote.pipeline, tone: parsedNote.pipeline === 'fundraising' ? 'purple' : 'blue' })),
+          metaBox('Pipeline', Badge({ label: parsedNote.pipeline, tone: parsedNote.pipeline === 'fundraising' ? 'purple' : 'brand' })),
           metaBox('Suggested Stage', Badge({ label: parsedNote.stage, tone: 'green' })),
           metaBox('Detected Value', el('strong', {}, formatMoney(parsedNote.value, parsedNote.currency))),
           metaBox('Follow-up Date', el('strong', {}, parsedNote.nextActionDate || 'Not detected')),

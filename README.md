@@ -93,8 +93,8 @@ startup-crm/
 ├── public/
 │   ├── index.html                  # App shell & accessible modals/drawers
 │   ├── app.js                      # Lightweight shell orchestrator
-│   ├── design-system/              # Toss-inspired Design System (TDS-style)
-│   │   ├── tokens.css              # Color, spacing, typography, elevation tokens (Light/Dark)
+│   ├── design-system/              # Seed UI — Zero-dependency Design System (ui-*)
+│   │   ├── tokens.css              # Warm Coral Orange & Warm Stone tokens (Light/Dark)
 │   │   ├── primitives.css          # Primitive component styles
 │   │   ├── layout.css              # Shell, Kanban & responsive layout
 │   │   ├── dom.js                  # Zero-dependency declarative DOM helper

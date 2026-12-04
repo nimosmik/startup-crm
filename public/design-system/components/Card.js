@@ -12,7 +12,7 @@ export function Card({ title = '', subtitle = '', interactive = false, className
   return el(
     'div',
     {
-      className: cn('tds-card', interactive && 'tds-card--interactive', className),
+      className: cn('ui-card', interactive && 'ui-card--interactive', className),
       onClick,
     },
     [header, ...(Array.isArray(children) ? children : [children])]
@@ -20,15 +20,15 @@ export function Card({ title = '', subtitle = '', interactive = false, className
 }
 
 export function StatCard({ label, value, sub = '', tone = 'default' } = {}) {
-  return el('div', { className: 'tds-stat-card' }, [
-    el('div', { className: 'tds-stat-card__label' }, label),
+  return el('div', { className: 'ui-stat-card' }, [
+    el('div', { className: 'ui-stat-card__label' }, label),
     el(
       'div',
       {
-        className: cn('tds-stat-card__value', tone === 'danger' && 'tds-stat-card__value--danger'),
+        className: cn('ui-stat-card__value', tone === 'danger' && 'ui-stat-card__value--danger'),
       },
       value
     ),
-    sub ? el('div', { className: 'tds-stat-card__sub' }, sub) : null,
+    sub ? el('div', { className: 'ui-stat-card__sub' }, sub) : null,
   ]);
 }

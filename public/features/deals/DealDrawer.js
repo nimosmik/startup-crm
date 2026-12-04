@@ -14,7 +14,7 @@ export function renderDealDrawer({
   const draftContainer = el('div');
   const draftBtn = Button({
     label: '✨ Draft Follow-up Email',
-    variant: 'weak',
+    variant: 'soft',
     size: 'md',
     onClick: async () => {
       draftBtn.disabled = true;
@@ -58,15 +58,15 @@ export function renderDealDrawer({
     },
   });
 
-  const typeSelect = el('select', { className: 'tds-select', name: 'type' }, [
+  const typeSelect = el('select', { className: 'ui-select', name: 'type' }, [
     el('option', { value: 'note' }, 'Note'),
     el('option', { value: 'call' }, 'Call'),
     el('option', { value: 'email' }, 'Email'),
     el('option', { value: 'meeting' }, 'Meeting'),
   ]);
-  const dueInput = el('input', { className: 'tds-input', type: 'date', name: 'due_date' });
+  const dueInput = el('input', { className: 'ui-input', type: 'date', name: 'due_date' });
   const summaryInput = el('input', {
-    className: 'tds-input',
+    className: 'ui-input',
     type: 'text',
     name: 'summary',
     required: true,
@@ -89,10 +89,10 @@ export function renderDealDrawer({
       },
     },
     [
-      el('label', { className: 'tds-field' }, [el('span', { className: 'tds-field__label' }, 'Type'), typeSelect]),
-      el('label', { className: 'tds-field' }, [el('span', { className: 'tds-field__label' }, 'Due Date'), dueInput]),
-      el('label', { className: 'tds-field span-2' }, [
-        el('span', { className: 'tds-field__label' }, 'Summary *'),
+      el('label', { className: 'ui-field' }, [el('span', { className: 'ui-field__label' }, 'Type'), typeSelect]),
+      el('label', { className: 'ui-field' }, [el('span', { className: 'ui-field__label' }, 'Due Date'), dueInput]),
+      el('label', { className: 'ui-field span-2' }, [
+        el('span', { className: 'ui-field__label' }, 'Summary *'),
         summaryInput,
       ]),
       el('div', { className: 'span-2' }, [
@@ -105,16 +105,16 @@ export function renderDealDrawer({
   const timeline = activities.length
     ? el(
         'div',
-        { className: 'tds-list' },
+        { className: 'ui-list' },
         activities.map((a) =>
           ListRow({
             title: a.summary,
-            badge: Badge({ label: a.type, tone: 'blue' }),
+            badge: Badge({ label: a.type, tone: 'brand' }),
             subtitle: a.details || (a.due_date ? `Due ${a.due_date}` : ''),
             done: Boolean(a.completed),
             right: Button({
               label: a.completed ? 'Undo' : 'Done',
-              variant: a.completed ? 'ghost' : 'weak',
+              variant: a.completed ? 'ghost' : 'soft',
               size: 'sm',
               onClick: () => onToggleActivity(a.id, deal.id),
             }),
@@ -123,17 +123,17 @@ export function renderDealDrawer({
       )
     : el('p', { style: { color: 'var(--text-tertiary)', fontSize: '13px' } }, 'No activities logged yet.');
 
-  const drawer = el('div', { className: 'tds-drawer', role: 'dialog', 'aria-modal': 'true' }, [
-    el('div', { className: 'tds-drawer__header' }, [
+  const drawer = el('div', { className: 'ui-drawer', role: 'dialog', 'aria-modal': 'true' }, [
+    el('div', { className: 'ui-drawer__header' }, [
       el('div', {}, [
         Badge({
           label: deal.pipeline === 'fundraising' ? 'Investor IR' : 'Sales',
-          tone: deal.pipeline === 'fundraising' ? 'purple' : 'blue',
+          tone: deal.pipeline === 'fundraising' ? 'purple' : 'brand',
         }),
-        el('h2', { className: 'tds-drawer__title' }, deal.title),
+        el('h2', { className: 'ui-drawer__title' }, deal.title),
       ]),
       el('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, [
-        Button({ label: 'Edit', variant: 'weak', size: 'sm', onClick: () => onEdit(deal) }),
+        Button({ label: 'Edit', variant: 'soft', size: 'sm', onClick: () => onEdit(deal) }),
         Button({ label: 'Delete', variant: 'danger', size: 'sm', onClick: () => onDelete(deal.id) }),
         IconButton({ ariaLabel: 'Close', onClick: onClose }),
       ]),
